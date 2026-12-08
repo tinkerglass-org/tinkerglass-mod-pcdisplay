@@ -29,5 +29,7 @@ jobs:
           cache-dependency-path: platform/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
         working-directory: platform
-      - run: ./tg dev pack --dir=../mod
+      - run: ./tg dev panel --dir=../mod
+        working-directory: platform
+      - run: ./tg dev pack --dir=../mod --panel=out/panels/pcdisplay
         working-directory: platform
