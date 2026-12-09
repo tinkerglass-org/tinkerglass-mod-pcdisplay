@@ -1,9 +1,9 @@
 {
   "schema": 3,
-  "tinkerglass": ">=0.3.0-0 <0.4.0",
+  "sdk": "^1.0.0",
   "id": "pcdisplay",
   "name": "PC Display",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "summary": "Use the goggles as a PC monitor over USB, with head tracking.",
   "description": "Shows an H.264/HEVC stream from the PC on the goggles' video plane with hardware decoding, and sends the head orientation back. Start it from More → PC Display, then connect from the web app or eyepiece-pc.",
   "authors": [{ "name": "Zuim", "github": "https://github.com/zuim" }],
