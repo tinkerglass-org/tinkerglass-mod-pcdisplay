@@ -1222,7 +1222,7 @@ int main(int argc, char **argv) {
     int sls = tg_stream_listen("pcdisplay");
     if (sls < 0) {
         vlog("cannot offer the link stream: %s%s", strerror(errno), opt_port < 0 ? "; exiting" : " (TCP only)");
-        if (opt_port < 0) goto shutdown;
+        if (opt_port < 0) { startup_failed = 1; goto shutdown; }
     }
     if (opt_video && !opt_null_dec && !g_exit) {
         if (gui_hide_begin() == 0) {
