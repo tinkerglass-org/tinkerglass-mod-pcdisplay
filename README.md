@@ -65,12 +65,11 @@ browser sends a captured frame only when the screen changed, at most at its refr
 
 - **Link stream**: the bridge offers a stream (`device/sdk/tg_stream.h`,
   `run/pcdisplay/stream.sock`); a client opens it with `StreamOpen "pcdisplay"` on its connection
-  to the goggles (core.link relays the bytes; the web app gives the stream a link interface of its
-  own while one is free, else it shares the panel's connection; over ADB it works the same). The
-  bridge serves one client at a time. A session starts with the client's first bytes (the PC's
-  Ping) and ends at the client's `Quit`, when the stream ends, or when it is silent for 5 s. The
-  bridge writes its `ready` marker once it listens, so a launch's answer means the stream can be
-  opened.
+  to the goggles (core.link relays the bytes; the web app opens it on its one connection, USB or
+  ADB). The bridge serves one client at a time. A session starts with the client's first bytes
+  (the PC's Ping) and ends at the client's `Quit`, when the stream ends, or when it is silent for
+  5 s. The bridge writes its `ready` marker once it listens, so a launch's answer means the stream
+  can be opened.
 - **TCP** only with `-p <port>` (the host tests); there is no `adb forward` path any more.
 
 ## Bridge protocol

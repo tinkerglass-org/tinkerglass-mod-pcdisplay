@@ -7,8 +7,7 @@
 //
 // The bridge is started through the control link (a Launch that core.link turns into the menu's
 // launch request, so the bridge runs as from the goggles' menu), then the panel opens the
-// bridge's stream (the panel API's `stream`: on a link interface of its own while one is free,
-// else on the web app's connection, USB or ADB).
+// bridge's stream (the panel API's `stream`: on the web app's connection, USB or ADB).
 //
 // The protocol is eyepiece-pc's (protobuf, version 4): the bridge sends Info, the panel answers
 // with one Configure (codec, mono layout) and starts sending video once that is acknowledged.
