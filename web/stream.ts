@@ -189,9 +189,9 @@ export async function startStream(o: StreamOptions): Promise<StreamHandle> {
   const video = o.client.stream;
   let videoOpened = false;
   try {
-    await o.client.launch(0, ["-1"]);
+    const { pid } = await o.client.launch(0, ["-1"]);
     o.signal?.throwIfAborted();
-    await video.open();
+    await video.open({ pid });
     videoOpened = true;
     o.signal?.throwIfAborted();
   } catch (e) {
