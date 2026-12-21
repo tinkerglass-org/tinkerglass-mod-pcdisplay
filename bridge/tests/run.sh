@@ -30,9 +30,12 @@ $CC $CF $INC "$HERE/packed_alpha_test.c" "$SRC/yuv2bgra.c" $PB -o "$OUT/color-te
 bash "$SRC/build.sh" "$OUT" >/dev/null
 $CC $CF $INC "$HERE/reconfig_protocol_test.c" $PB -o "$OUT/reconfig-test"
 $CC $CF $INC "$HERE/stream_protocol_test.c" $PB -o "$OUT/stream-test"
-for test in link reconfig before-configure wrong-codec; do
-  args=(-N -H -1)
-  if [ "$test" != link ]; then args+=(-p 0); fi
+for test in reconnect link reconfig before-configure wrong-codec; do
+  args=(-N -H)
+  if [ "$test" != reconnect ]; then
+    args+=(-1)
+    if [ "$test" != link ]; then args+=(-p 0); fi
+  fi
   "$OUT/pcdisplay_bridge_host" "${args[@]}" >"$OUT/bridge.log" 2>&1 &
   pid=$!
   trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT
@@ -42,7 +45,9 @@ for test in link reconfig before-configure wrong-codec; do
     sleep 0.1
   done
   [ "$(cat "$TG_RUN_DIR/ready" 2>/dev/null)" = "$pid" ] || { cat "$OUT/bridge.log"; exit 1; }
-  if [ "$test" = link ]; then
+  if [ "$test" = reconnect ]; then
+    "$OUT/reconfig-test" reconnect
+  elif [ "$test" = link ]; then
     "$OUT/reconfig-test"
   else
     port="$(sed -n 's/.*listening on [0-9.]*:\([0-9]*\).*/\1/p' "$OUT/bridge.log")"
