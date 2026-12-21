@@ -18,3 +18,54 @@ jobs:
       id-token: write
       attestations: write
     uses: tinkerglass-org/tinkerglass/.github/workflows/mod-release.yml@c1dbcce76b0da09949b082e74dea5421ab94111a
+  companion:
+    needs: release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            asset: eyepiece-pc-linux-x64.tar.gz
+          - os: windows-latest
+            asset: eyepiece-pc-win32-x64.zip
+          - os: macos-latest
+            asset: eyepiece-pc-darwin-arm64.tar.gz
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build companion web UI
+        working-directory: host/web
+        run: pnpm install --frozen-lockfile && pnpm build
+      - name: Build eyepiece-pc
+        run: cargo build --release --manifest-path host/Cargo.toml --bin eyepiece-pc
+      - name: Package companion archive
+        shell: bash
+        env:
+          ASSET: ${{ matrix.asset }}
+        run: |
+          mkdir -p pkg/web
+          cp -r host/web/build/* pkg/web/
+          if [ -f host/target/release/eyepiece-pc.exe ]; then
+            cp host/target/release/eyepiece-pc.exe pkg/
+            (cd pkg && 7z a -tzip "../$ASSET" .)
+          else
+            cp host/target/release/eyepiece-pc pkg/
+            tar -czf "$ASSET" -C pkg .
+          fi
+      - name: Attest companion archive
+        uses: actions/attest@v4
+        with:
+          subject-path: ${{ matrix.asset }}
+      - name: Upload companion archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" "${{ matrix.asset }}" --clobber

@@ -78,8 +78,12 @@
 </script>
 
 <div class="stack tight">
-  <p class="small muted">A quick way to try it: streams a screen or window of this computer to the goggles. For daily use (lower latency, any GPU, opentrack output) use eyepiece-pc.</p>
-  <p class="small muted">eyepiece-pc's web UI is at <code>http://127.0.0.1:4174/</code> when it runs on this computer. Only one of the two can stream at a time.</p>
+  {#if client.host}
+    <p class="small muted">The integrated <strong>eyepiece-pc</strong> desktop engine is available above for low-latency GPU encoding and opentrack head tracking. The browser streamer below stays available as a quick fallback.</p>
+  {:else}
+    <p class="small muted">A quick way to try it: streams a screen or window of this computer to the goggles. For daily use (lower latency, any GPU, opentrack output) use eyepiece-pc.</p>
+    <p class="small muted">eyepiece-pc's web UI is at <code>http://127.0.0.1:4174/</code> when it runs on this computer. Only one of the two can stream at a time.</p>
+  {/if}
   {#if !capture && !handle}
     <div class="note warn small">
       <strong>Streaming needs a computer.</strong>

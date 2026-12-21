@@ -99,5 +99,33 @@
   },
   "web": {
     "panel": "web/Panel.svelte"
+  },
+  "host": {
+    "bin": {
+      "name": "eyepiece-pc",
+      "assets": {
+        "linux-x64": {
+          "file": "eyepiece-pc-linux-x64.tar.gz",
+          "exe": "eyepiece-pc"
+        },
+        "win32-x64": {
+          "file": "eyepiece-pc-win32-x64.zip",
+          "exe": "eyepiece-pc.exe"
+        },
+        "darwin-arm64": {
+          "file": "eyepiece-pc-darwin-arm64.tar.gz",
+          "exe": "eyepiece-pc"
+        }
+      },
+      "ui": {
+        "args": [
+          "--web-port",
+          "{port}",
+          "--embed"
+        ],
+        "health": "/api/hello",
+        "embed_path": "/?embed=1"
+      }
+    }
   }
 }
