@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /* Run against an isolated bridge started with -N -H -1. */
 #include "wire_test_helpers.h"
+#include "tg_stream.h"
 #include <arpa/inet.h>
 #include <assert.h>
 #include <stdio.h>
@@ -45,14 +46,20 @@ static void shown(int fd, uint64_t pts, uint8_t codec, int key) {
 }
 
 int main(int argc, char **argv) {
-    assert(argc == 2);
-    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    assert(argc == 1 || argc == 2);
+    int fd = socket(argc == 1 ? AF_UNIX : AF_INET, SOCK_STREAM, 0);
     assert(fd >= 0);
     struct timeval timeout = { 10, 0 };
     assert(setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) == 0);
-    struct sockaddr_in addr = { .sin_family = AF_INET, .sin_port = htons((uint16_t)atoi(argv[1])) };
-    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    assert(connect(fd, (struct sockaddr *)&addr, sizeof(addr)) == 0);
+    if (argc == 1) {
+        struct sockaddr_un addr = { .sun_family = AF_UNIX };
+        assert(tg_stream_path("pcdisplay", addr.sun_path, sizeof addr.sun_path) == 0);
+        assert(connect(fd, (struct sockaddr *)&addr, sizeof(addr)) == 0);
+    } else {
+        struct sockaddr_in addr = { .sin_family = AF_INET, .sin_port = htons((uint16_t)atoi(argv[1])) };
+        addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        assert(connect(fd, (struct sockaddr *)&addr, sizeof(addr)) == 0);
+    }
     eyepiece_rpc_v1_Info info = eyepiece_rpc_v1_Info_init_zero;
     test_receive(fd, eyepiece_rpc_v1_Envelope_info_tag, eyepiece_rpc_v1_Info_fields, &info);
     assert(info.version == EP_VERSION);
