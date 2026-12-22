@@ -205,6 +205,8 @@ export async function startStream(o: StreamOptions): Promise<StreamHandle> {
   const writer = new StreamWriter((bytes) => video.send(bytes));
 
   let running = true;
+  let interruptStartup: ((reason: string) => void) | undefined;
+  const interrupted = new Promise<string>(resolve => { interruptStartup = resolve; });
   let readerAbort: (() => void) | null = null;
   let statT: ReturnType<typeof setInterval> | undefined;
   const abortStream = () => { void stop("panel closed"); };
@@ -261,32 +263,40 @@ export async function startStream(o: StreamOptions): Promise<StreamHandle> {
   // decodes something else.
   const codecId = cand.codec === "hevc" ? CODEC.HEVC : CODEC.H264;
   const answer = new Promise<number>((ok) => waiting.set("1", ok));
-  const abandon = async (why: string) => {            // before the stats exist
+  const abandon = async (why: string): Promise<never> => {            // before the stats exist
     running = false;
+    o.signal?.removeEventListener("abort", abortStream);
     clearInterval(ping);
     await releaseCapture();
     try { encoder.close(); } catch { /* ignore */ }
     writer.close();
-    await video.close();
+    try { await video.close(); } catch (e) { say("stream close: " + (e as Error).message); }
     throw new Error(why);
   };
-  const aborted = new Promise<number>((ok) => {
-    if (o.signal?.aborted) ok(-2);
-    else o.signal?.addEventListener("abort", () => ok(-2), { once: true });
-  });
-  const version = await Promise.race([info, aborted, new Promise<number>((ok) => setTimeout(() => ok(-1), 5000))]);
-  if (version === -2) await abandon("panel closed");
+  const waitForBridge = async (reply: Promise<number>) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<number>(resolve => { timer = setTimeout(() => resolve(-1), 5000); });
+    try {
+      const result = await Promise.race([reply, interrupted, timeout]);
+      if (typeof result === "string") return abandon(result);
+      return result;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  o.signal?.addEventListener("abort", abortStream, { once: true });
+  if (o.signal?.aborted) abortStream();
+  const version = await waitForBridge(info);
   if (version !== EP_VERSION)
     await abandon(version < 0 ? "the bridge did not answer" : `the bridge speaks protocol ${version}, this panel ${EP_VERSION}: update the mods`);
   void send(encode.configure("1", codecId));
-  const status = await Promise.race([answer, aborted, new Promise<number>((ok) => setTimeout(() => ok(-1), 5000))]);
-  if (status === -2) await abandon("panel closed");
+  const status = await waitForBridge(answer);
   if (status !== CONFIGURE.READY)
     await abandon(status === CONFIGURE.UNSUPPORTED
       ? "the bridge is already showing something else: close PC Display on the goggles and start it again"
       : status < 0 ? "the bridge did not acknowledge the stream" : `the bridge refused the stream (status ${status})`);
-  if (!running || o.signal?.aborted) await abandon("panel closed");
-  o.signal?.addEventListener("abort", abortStream, { once: true });
+  if (!running) await abandon(await interrupted);
+  interruptStartup = undefined;
   const setHeadTracking = (on: boolean) => { if (running) void send(encode.control(CONTROL.HEADTRACK, on)); };
   const recenter = () => { if (running) void send(encode.control(CONTROL.RECENTER)); };
   if (o.headTracking) setHeadTracking(true);
@@ -364,6 +374,12 @@ export async function startStream(o: StreamOptions): Promise<StreamHandle> {
 
   async function stop(reason = "stopped") {
     if (!running) return;
+    // During negotiation only abandon owns cleanup, even when both USB directions fail.
+    if (interruptStartup) {
+      running = false;
+      interruptStartup(reason);
+      return;
+    }
     running = false;
     o.signal?.removeEventListener("abort", abortStream);
     clearInterval(ping); clearInterval(statT);
