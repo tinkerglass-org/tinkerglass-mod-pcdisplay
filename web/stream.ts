@@ -136,6 +136,23 @@ async function openEncoder(c: Candidate, route: Route):
 }
 
 export async function startStream(o: StreamOptions): Promise<StreamHandle> {
+  // Once the picker returns, one owner releases the capture even if probing fails.
+  let released: Promise<void> | undefined;
+  const releaseCapture = () => released ??= stopCapture();
+  async function stopCapture() {
+    try { await o.capture.stop(); }
+    catch (e) { o.onLog?.("capture: could not stop sharing: " + String(e)); }
+  }
+  try {
+    o.signal?.throwIfAborted();
+    return await connectStream(o, releaseCapture);
+  } catch (e) {
+    await releaseCapture();
+    throw e;
+  }
+}
+
+async function connectStream(o: StreamOptions, releaseCapture: () => Promise<void>): Promise<StreamHandle> {
   const fps = o.fps;
   const gop = Math.max(1, Math.round((o.gopSeconds ?? 2) * fps));
   const say = (s: string) => o.onLog?.(s);
@@ -143,7 +160,6 @@ export async function startStream(o: StreamOptions): Promise<StreamHandle> {
   if (!("VideoEncoder" in window)) throw new Error("WebCodecs VideoEncoder not available (use Chrome/Chromium)");
 
   // ---- encoder: the explicit codec and encoder, or Auto's first that works ----
-  // (before the screen picker: a refusal should not cost the user a share dialog)
   const want: Want = { codec: o.codec, accel: o.accel, fps, bitrate: o.bitrate, width: W, height: H };
   const sel = await select(want, browserProbe);
   o.signal?.throwIfAborted();
@@ -176,7 +192,6 @@ export async function startStream(o: StreamOptions): Promise<StreamHandle> {
 
   // ---- capture (user picks screen/window) ----
   const capture = o.capture;
-  const releaseCapture = () => capture.stop().catch((e: Error) => say("capture: could not stop sharing: " + e.message));
   const trackFps = () => capture.frameRate;
   // frame timestamps are on the app page's clock; the capture → send time needs them on this one
   const originShiftUs = capture.timeOrigin === null ? null : (capture.timeOrigin - performance.timeOrigin) * 1000;
@@ -188,6 +203,9 @@ export async function startStream(o: StreamOptions): Promise<StreamHandle> {
   // A session bridge (-1: exits with this stream) through the control link, replacing a running
   // one. The answer comes once it listens for the stream.
   const video = o.client.stream;
+  const closeVideo = async () => {
+    try { await video.close(); } catch (e) { say("stream close: " + String(e)); }
+  };
   let videoOpened = false;
   try {
     const { pid } = await o.client.launch(0, ["-1"]);
@@ -196,9 +214,9 @@ export async function startStream(o: StreamOptions): Promise<StreamHandle> {
     videoOpened = true;
     o.signal?.throwIfAborted();
   } catch (e) {
-    await releaseCapture();
     try { encoder.close(); } catch { /* ignore */ }
-    if (videoOpened) await video.close();
+    void releaseCapture();
+    if (videoOpened) await closeVideo();
     throw e;
   }
   say(`tinkerglass: connected to PC Display's bridge over USB, encoder ${encName}, ${W}x${H}@${fps}, ${(o.bitrate / 1e6).toFixed(0)} Mbit/s`);
@@ -267,10 +285,10 @@ export async function startStream(o: StreamOptions): Promise<StreamHandle> {
     running = false;
     o.signal?.removeEventListener("abort", abortStream);
     clearInterval(ping);
-    await releaseCapture();
     try { encoder.close(); } catch { /* ignore */ }
     writer.close();
-    try { await video.close(); } catch (e) { say("stream close: " + (e as Error).message); }
+    void releaseCapture();
+    await closeVideo();
     throw new Error(why);
   };
   const waitForBridge = async (reply: Promise<number>) => {
@@ -392,7 +410,7 @@ export async function startStream(o: StreamOptions): Promise<StreamHandle> {
       new Promise<void>((resolve) => setTimeout(resolve, 1000)),
     ]);
     writer.close();
-    try { await video.close(); } catch (e) { say("stream close: " + (e as Error).message); }
+    await closeVideo();
     o.onStop?.(reason);
   }
 

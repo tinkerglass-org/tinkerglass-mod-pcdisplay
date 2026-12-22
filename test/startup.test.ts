@@ -56,4 +56,20 @@ test("USB loss during Info or Configure releases each stream exactly once", asyn
   await assert.rejects(startStream(options), /USB connection ended/);
   assert.equal(sends, 2);
   assert.deepEqual([closed, stopped, encoderClosed], [2, 2, 2]);
+
+  const controller = new AbortController();
+  stream.open = async () => { controller.abort(new Error("panel closed")); };
+  stream.close = async () => { closed++; throw new Error("USB gone"); };
+  await assert.rejects(startStream({ ...options, signal: controller.signal }), /panel closed/);
+  assert.deepEqual([closed, stopped, encoderClosed], [3, 3, 3]);
+});
+
+test("closing the panel during screen selection releases the returned capture once", async () => {
+  let stopped = 0;
+  const options = {
+    capture: { async stop() { stopped++; throw new Error("already disconnected"); } },
+    signal: AbortSignal.abort(new Error("panel closed")),
+  } as unknown as StreamOptions;
+  await assert.rejects(startStream(options), /panel closed/);
+  assert.equal(stopped, 1);
 });
