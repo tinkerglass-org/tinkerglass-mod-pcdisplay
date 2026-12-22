@@ -10,17 +10,11 @@ permissions:
 jobs:
   build:
     if: github.ref_type != 'tag'
-    uses: tinkerglass-org/tinkerglass/.github/workflows/mod-build.yaml@c1dbcce76b0da09949b082e74dea5421ab94111a
-  release:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    permissions:
-      contents: write
-      id-token: write
-      attestations: write
-    uses: tinkerglass-org/tinkerglass/.github/workflows/mod-release.yml@c1dbcce76b0da09949b082e74dea5421ab94111a
+    uses: tinkerglass-org/tinkerglass/.github/workflows/mod-build.yaml@49e5c06cebaeafddcf7a257342156a1e66f381e8
 
-  companion-web:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+  # eyepiece-pc for the PC (`host` in mod.json), with its libraries: for a release, or by hand (workflow_dispatch) to try it
+  web:
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -30,133 +24,146 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npx -y pnpm@10 install --frozen-lockfile && npx -y pnpm@10 build
+      - run: npx -y pnpm@10 install --frozen-lockfile
+      - run: npx -y pnpm@10 check
+      - run: npx -y pnpm@10 test
+      - run: npx -y pnpm@10 build
       - uses: actions/upload-artifact@v4
         with:
-          name: companion-web
+          name: web-ui
           path: host/web/build
 
-  companion-linux:
-    needs: [companion-web]
-    runs-on: ubuntu-latest
-    container: debian:testing
+  # built on an older base with an FFmpeg of its own, so it runs on more distributions (glibc 2.39 and newer): the folder
+  # the AppImage is made of
+  linux:
+    needs: web
+    runs-on: ubuntu-24.04
+    env:
+      LINUXDEPLOY_VERSION: 1-alpha-20251107-1
+    defaults:
+      run:
+        working-directory: host
     steps:
       - name: Install build dependencies
+        working-directory: .
         run: |
-          apt-get update
-          apt-get install -y --no-install-recommends \
-            ca-certificates curl git build-essential pkg-config clang libclang-dev \
-            libavcodec-dev libavfilter-dev libavformat-dev libavutil-dev libdrm-dev \
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config clang libclang-dev nasm libx264-dev libva-dev libdrm-dev file \
             libpipewire-0.3-dev libspa-0.2-dev
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: host -> host/target
+          workspaces: host
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/ffmpeg
+          key: ffmpeg-ubuntu24-${{ hashFiles('host/packaging/linux/build-ffmpeg.sh') }}
+      - name: Build FFmpeg
+        run: |
+          [ -f "$RUNNER_TEMP/ffmpeg/lib/libavcodec.so" ] || packaging/linux/build-ffmpeg.sh "$RUNNER_TEMP/ffmpeg"
+          rm -rf "$RUNNER_TEMP/ffmpeg/src"
+      - name: Fetch linuxdeploy
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/linuxdeploy-x86_64.AppImage" \
+            "https://github.com/linuxdeploy/linuxdeploy/releases/download/$LINUXDEPLOY_VERSION/linuxdeploy-x86_64.AppImage"
+          chmod +x "$RUNNER_TEMP/linuxdeploy-x86_64.AppImage"
       - uses: actions/download-artifact@v4
         with:
-          name: companion-web
+          name: web-ui
           path: host/web/build
-      - name: Build eyepiece-pc
-        run: cargo build --release --locked --manifest-path host/Cargo.toml --bin eyepiece-pc
-      - name: Package companion archive
+      - name: Build and package
         run: |
-          mkdir -p pkg/web
-          cp host/target/release/eyepiece-pc pkg/
-          cp -r host/web/build/* pkg/web/
-          tar -czf eyepiece-pc-linux-x64.tar.gz -C pkg .
+          export VERSION="${GITHUB_SHA::7}" LINUXDEPLOY="$RUNNER_TEMP/linuxdeploy-x86_64.AppImage"
+          export FFMPEG_INCLUDE_DIR="$RUNNER_TEMP/ffmpeg/include" FFMPEG_LIB_DIR="$RUNNER_TEMP/ffmpeg/lib"
+          (export LD_LIBRARY_PATH="$RUNNER_TEMP/ffmpeg/lib"; packaging/linux/build-appimage.sh)
+          tar -czf eyepiece-pc-linux-x64.tar.gz -C target/appimage/AppDir .
+      - name: It runs without this machine's FFmpeg
+        run: |
+          mkdir "$RUNNER_TEMP/try" && tar -xzf eyepiece-pc-linux-x64.tar.gz -C "$RUNNER_TEMP/try"
+          mv "$RUNNER_TEMP/ffmpeg" "$RUNNER_TEMP/ffmpeg-away"
+          "$RUNNER_TEMP/try/usr/bin/eyepiece-pc" --source test --no-connect --encoder x264 --codec h264 --fps 30 --duration 1
+          mv "$RUNNER_TEMP/ffmpeg-away" "$RUNNER_TEMP/ffmpeg"
       - uses: actions/upload-artifact@v4
         with:
-          name: companion-linux-x64
-          path: eyepiece-pc-linux-x64.tar.gz
+          name: program-linux-x64
+          path: host/eyepiece-pc-linux-x64.tar.gz
 
-  companion-windows:
-    needs: [companion-web]
+  windows:
+    needs: web
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: host
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: host -> host/target
+          workspaces: host
       - uses: actions/download-artifact@v4
         with:
-          name: companion-web
+          name: web-ui
           path: host/web/build
-      - name: Build eyepiece-pc
-        run: cargo build --release --locked --manifest-path host/Cargo.toml --bin eyepiece-pc
-      - name: Package companion archive
-        shell: pwsh
+      # eyepiece-av's build script fetches its FFmpeg and copies the DLLs beside the program
+      - run: cargo build --release --locked --bin eyepiece-pc
+      - run: cargo test --release --locked
+      - name: Package
         run: |
-          New-Item -ItemType Directory -Force pkg/web | Out-Null
-          Copy-Item host/target/release/eyepiece-pc.exe pkg/
-          Copy-Item host/target/release/*.dll pkg/ -ErrorAction SilentlyContinue
-          Copy-Item -Recurse host/web/build/* pkg/web/
-          Compress-Archive -Path pkg\* -DestinationPath eyepiece-pc-win32-x64.zip
+          mkdir pkg
+          cp target/release/eyepiece-pc.exe target/release/*.dll LICENSE pkg/
+          cp target/ffmpeg/*/LICENSE.txt pkg/FFMPEG-LICENSE.txt
+          cp -r web/build pkg/web
+          tar -czf eyepiece-pc-win32-x64.tar.gz -C pkg .
+          pkg/eyepiece-pc.exe --version
       - uses: actions/upload-artifact@v4
         with:
-          name: companion-win32-x64
-          path: eyepiece-pc-win32-x64.zip
+          name: program-win32-x64
+          path: host/eyepiece-pc-win32-x64.tar.gz
 
-  companion-macos:
-    needs: [companion-web]
+  macos:
+    needs: web
     runs-on: macos-15
     env:
       MACOSX_DEPLOYMENT_TARGET: "15.0"
+      # apple-metal uses macOS 26 SDK APIs, even when targeting older macOS versions
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    defaults:
+      run:
+        working-directory: host
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: host -> host/target
-      - name: Install FFmpeg and bindgen dependencies
-        run: brew install ffmpeg pkg-config llvm
-      - name: Configure libclang
-        run: echo "LIBCLANG_PATH=$(brew --prefix llvm)/lib" >> "$GITHUB_ENV"
+          workspaces: host
+      - run: brew install ffmpeg pkg-config llvm
+      - run: echo "LIBCLANG_PATH=$(brew --prefix llvm)/lib" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v4
         with:
-          name: companion-web
+          name: web-ui
           path: host/web/build
-      - name: Build eyepiece-pc
-        run: cargo build --release --locked --manifest-path host/Cargo.toml --bin eyepiece-pc
-      - name: Package companion archive
+      - run: cargo build --release --locked --bin eyepiece-pc
+      - run: cargo test --release --locked
+      # signs the app ad hoc and runs it
+      - name: Package
         run: |
-          mkdir -p pkg/web
-          cp host/target/release/eyepiece-pc pkg/
-          cp -r host/web/build/* pkg/web/
-          tar -czf eyepiece-pc-darwin-arm64.tar.gz -C pkg .
+          VERSION="${GITHUB_SHA::7}" INCLUDE_HOMEBREW_METADATA=1 bash packaging/macos/build-dmg.sh
+          tar -czf eyepiece-pc-darwin-arm64.tar.gz -C dist/eyepiece-pc-*-macos-arm64 Eyepiece.app
       - uses: actions/upload-artifact@v4
         with:
-          name: companion-darwin-arm64
-          path: eyepiece-pc-darwin-arm64.tar.gz
+          name: program-darwin-arm64
+          path: host/eyepiece-pc-darwin-arm64.tar.gz
 
-  companion-publish:
-    needs: [release, companion-linux, companion-windows, companion-macos]
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [linux, windows, macos]
     permissions:
       contents: write
       id-token: write
       attestations: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: companion-linux-x64
-          path: dist
-      - uses: actions/download-artifact@v4
-        with:
-          name: companion-win32-x64
-          path: dist
-      - uses: actions/download-artifact@v4
-        with:
-          name: companion-darwin-arm64
-          path: dist
-      - name: Attest companion archives
-        uses: actions/attest@v4
-        with:
-          subject-path: dist/eyepiece-pc-*
-      - name: Upload companion archives
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" dist/eyepiece-pc-* --clobber
+    uses: tinkerglass-org/tinkerglass/.github/workflows/mod-release.yml@49e5c06cebaeafddcf7a257342156a1e66f381e8
+    with:
+      host-artifacts: program-*
