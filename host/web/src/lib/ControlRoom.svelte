@@ -40,7 +40,7 @@
     storage: Pick<Storage, "getItem" | "setItem">;
     copy: (text: string) => Promise<void>;
     /** on eyepiece-pc's own page: what its server does for it. Undefined in tinkerglass, which shows the goggles itself. */
-    standalone?: { pickVideoFile: () => Promise<string | null>; quit: () => Promise<void> };
+    standalone?: { quit: () => Promise<void> };
   } = $props();
   const tabs = $derived(["Overview", ...(standalone ? ["Goggles"] : []), "Statistics", "Compare", "Settings", "Log"]);
   const MAX_LOG_LINES = 500;
@@ -201,13 +201,14 @@
     }
   }
 
+  /** eyepiece-pc shows the system's file dialog: a page's own file input never reveals the path. */
   async function browseVideoFile() {
     const setting = findSetting(schema, "input");
     if (!setting || pickingFile) return;
     pickingFile = true;
     try {
-      const path = await standalone?.pickVideoFile();
-      if (path) await changeSetting(setting, path);
+      const { pickedFile } = await connection.send({ pickVideoFile: {} });
+      if (pickedFile?.path) await changeSetting(setting, pickedFile.path);
     } catch (error) {
       statusMessage = `Cannot choose a file: ${errorMessage(error)}`;
     } finally {
@@ -436,7 +437,7 @@
     {send}
     {changeSetting}
     {discoverKmsOutputs}
-    browseVideoFile={standalone ? browseVideoFile : undefined}
+    {browseVideoFile}
     requestReset={() => (confirmingReset = true)}
   />
 

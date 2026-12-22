@@ -44,6 +44,7 @@ mod request {
         SetCommandLine(wire::SetCommandLine),
         ListKmsOutputs(wire::ListKmsOutputs),
         SetGogglesSetting(wire::SetGogglesSetting),
+        PickVideoFile(wire::PickVideoFile),
     }
 }
 
@@ -66,6 +67,7 @@ mod response {
         Preview(wire::Preview),
         KmsOutputs(wire::KmsOutputs),
         Goggles(wire::Goggles),
+        PickedFile(wire::PickedFile),
     }
 }
 
@@ -88,6 +90,7 @@ fn decode_request(data: &[u8]) -> Result<Request, String> {
         Message::SetCommandLine(value) => request::Command::SetCommandLine(value),
         Message::ListKmsOutputs(value) => request::Command::ListKmsOutputs(value),
         Message::SetGogglesSetting(value) => request::Command::SetGogglesSetting(value),
+        Message::PickVideoFile(value) => request::Command::PickVideoFile(value),
         _ => return Err("unexpected RPC request message".into()),
     };
     Ok(Request { id: envelope.id.unwrap_or_default(), command: Some(command) })
@@ -104,6 +107,7 @@ fn response_envelope(response: Response) -> Result<wire::Envelope, String> {
         response::Event::Preview(value) => Message::Preview(value),
         response::Event::KmsOutputs(value) => Message::KmsOutputs(value),
         response::Event::Goggles(value) => Message::Goggles(value),
+        response::Event::PickedFile(value) => Message::PickedFile(value),
     };
     Ok(wire::Envelope {
         id: (!response.id.is_empty()).then_some(response.id),
@@ -128,6 +132,7 @@ fn request_envelope(request: Request) -> wire::Envelope {
         request::Command::SetCommandLine(value) => Message::SetCommandLine(value),
         request::Command::ListKmsOutputs(value) => Message::ListKmsOutputs(value),
         request::Command::SetGogglesSetting(value) => Message::SetGogglesSetting(value),
+        request::Command::PickVideoFile(value) => Message::PickVideoFile(value),
     });
     wire::Envelope { id: Some(request.id), sender: None, recipient: None, message }
 }
@@ -176,6 +181,8 @@ enum Input {
     CaptureApplied(u64, Box<Args>, bool, bool, bool, Result<(), String>),
     GuiApplied(u64, u8, bool, Result<(), String>),
     Finished(u64, Result<(), String>),
+    /// the file dialog closed: the request's id and the path, None when cancelled
+    Picked(String, Result<Option<String>, String>),
     Closed,
     Failed(String),
 }
@@ -1134,6 +1141,7 @@ fn run_worker(
         )?),
     )?;
     let mut failure = None;
+    let mut picking = false;
     while let Ok(message) = input_rx.recv() {
         let mut id = String::new();
         let mut error = None;
@@ -1236,6 +1244,23 @@ fn run_worker(
                 } else if saved.desired_running {
                     saved.desired_running = false;
                     save(&path, &saved)?;
+                }
+            }
+            // open until the user closes it, so on its own thread; Picked has the answer
+            Input::Request(Request { id, command: Some(request::Command::PickVideoFile(_)) }) if !picking => {
+                picking = true;
+                let input = input_tx.clone();
+                thread::spawn(move || {
+                    let _ = input.send(Input::Picked(id, crate::desktop::pick_video_file()));
+                });
+                continue;
+            }
+            Input::Picked(request, result) => {
+                picking = false;
+                id = request;
+                match result {
+                    Ok(path) => event = Some(response::Event::PickedFile(wire::PickedFile { path })),
+                    Err(e) => error = Some(e),
                 }
             }
             Input::Request(req) => {
@@ -1356,6 +1381,9 @@ fn run_worker(
                                     s.control.idr.store(true, Ordering::Relaxed);
                                 }
                             }
+                        }
+                        request::Command::PickVideoFile(_) => {
+                            return Err("a file dialog is already open".into());
                         }
                         request::Command::ListKmsOutputs(_) => {
                             event = Some(response::Event::KmsOutputs(wire::KmsOutputs {

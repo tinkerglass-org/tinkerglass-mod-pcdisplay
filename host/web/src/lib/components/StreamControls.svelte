@@ -41,7 +41,7 @@
     send: (command: RpcCommand) => Promise<boolean>;
     changeSetting: (setting: Setting, value: unknown) => Promise<void>;
     discoverKmsOutputs: () => Promise<void>;
-    browseVideoFile?: () => Promise<void>;
+    browseVideoFile: () => Promise<void>;
     requestReset: () => void;
   } = $props();
 
@@ -149,9 +149,9 @@
                     value={currentSetting(sourceField, values)}
                     onchange={(event) => changeSetting(sourceParameter, event.currentTarget.value)}
                   />
-                  {#if browseVideoFile}<button class="secondary" disabled={!workerConnected || pickingFile} onclick={browseVideoFile}>
-                      {pickingFile ? "Choosing…" : "Browse…"}
-                    </button>{/if}
+                  <button class="secondary" disabled={!workerConnected || pickingFile} onclick={browseVideoFile}>
+                    {pickingFile ? "Choosing…" : "Browse…"}
+                  </button>
                 </div>
               </label>
             {:else}

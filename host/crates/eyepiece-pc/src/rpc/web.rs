@@ -52,7 +52,6 @@ struct App {
     events: broadcast::Sender<Response>,
     previews: broadcast::Sender<Response>,
     next_client: Arc<AtomicU64>,
-    picking: Arc<AtomicBool>,
     shutdown: Arc<Notify>,
 }
 
@@ -234,28 +233,6 @@ async fn quit(State(app): State<App>, headers: HeaderMap) -> HttpResponse {
     }
     app.shutdown.notify_one();
     ([(header::CACHE_CONTROL, "no-store")], Json(serde_json::json!({ "quitting": true }))).into_response()
-}
-
-/// The web UI's "Browse" for the video file: the page and eyepiece-pc run on the same computer
-/// (loopback only), so eyepiece-pc shows the system's file dialog and returns the chosen path,
-/// which the page then sets as the `input` setting. A browser file input cannot do this: it never
-/// reveals the path, and uploading would copy a whole video. Needs the session token in
-/// `x-eyepiece-token` (a header other sites cannot send without a preflight we never answer).
-async fn pick_file(State(app): State<App>, headers: HeaderMap) -> HttpResponse {
-    if !own_page(&app, &headers) {
-        return (StatusCode::FORBIDDEN, "Forbidden").into_response();
-    }
-    if app.picking.swap(true, Ordering::AcqRel) {
-        return (StatusCode::CONFLICT, Json(serde_json::json!({ "error": "a file dialog is already open" }))).into_response();
-    }
-    let result = tokio::task::spawn_blocking(crate::desktop::pick_video_file).await;
-    app.picking.store(false, Ordering::Release);
-    let body = match result {
-        Ok(Ok(path)) => serde_json::json!({ "path": path }),
-        Ok(Err(error)) => serde_json::json!({ "error": error }),
-        Err(_) => serde_json::json!({ "error": "file dialog failed" }),
-    };
-    ([(header::CACHE_CONTROL, "no-store")], Json(body)).into_response()
 }
 
 async fn upgrade(
@@ -672,14 +649,12 @@ pub(super) fn run(startup: Startup, options: WebOptions) -> Result<(), WebError>
         events,
         previews,
         next_client: Arc::new(AtomicU64::new(1)),
-        picking: Arc::new(AtomicBool::new(false)),
         shutdown: shutdown.clone(),
     };
     let router = Router::new()
         .route("/api/session", get(session))
         .route("/api/rpc", get(upgrade))
         .route("/api/hello", get(hello).options(hello))
-        .route("/api/pick-file", get(pick_file))
         .route("/api/quit", get(quit))
         .fallback_service(ServeDir::new(site))
         .layer(middleware::from_fn_with_state(app.clone(), protect))

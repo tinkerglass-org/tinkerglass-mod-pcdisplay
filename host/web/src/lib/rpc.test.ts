@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { eyepiece } from "./generated/eyepiece-rpc.js";
-import { metricValues, pickVideoFile, previewCommand, propertyValue, RpcClient, wireValue } from "./rpc";
+import { metricValues, previewCommand, propertyValue, RpcClient, wireValue } from "./rpc";
 
 describe("preview codec negotiation", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -196,6 +196,40 @@ describe("RPC request sending", () => {
   });
 });
 
+describe("file dialog", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("waits for the user, unlike other requests", async () => {
+    vi.useFakeTimers();
+    const sent: Uint8Array[] = [];
+    let receive = (_event: { data: unknown }) => {};
+    const client = new RpcClient(
+      () => {},
+      () => {},
+      {
+        readyState: WebSocket.OPEN,
+        send: (frame) => void sent.push(frame),
+        close: () => {},
+        addEventListener: (type: string, listener: never) => {
+          if (type === "message") receive = listener;
+        },
+      },
+    );
+    await client.connect();
+    const state = expect(client.send({ getState: {} })).rejects.toThrow("timed out");
+    const picked = client.send({ pickVideoFile: {} });
+    await vi.advanceTimersByTimeAsync(600_000);
+    await state;
+    const { id } = eyepiece.rpc.v1.Envelope.decode(sent[1].subarray(4));
+    const reply = eyepiece.rpc.v1.Envelope.encode({ id, pickedFile: { path: "/videos/clip.mkv" } }).finish();
+    const frame = new Uint8Array(reply.length + 4);
+    new DataView(frame.buffer).setUint32(0, reply.length);
+    frame.set(reply, 4);
+    receive({ data: frame.buffer });
+    expect((await picked).pickedFile?.path).toBe("/videos/clip.mkv");
+  });
+});
+
 describe("metricValues", () => {
   it("maps decoded protobuf names and includes zero-valued metrics", () => {
     const bytes = eyepiece.rpc.v1.Metrics.encode({
@@ -225,34 +259,5 @@ describe("wire values", () => {
     expect(() => wireValue({})).toThrow("Unsupported");
     const decoded = eyepiece.rpc.v1.Value.decode(eyepiece.rpc.v1.Value.encode(wireValue("x")).finish());
     expect(propertyValue(decoded as never)).toBe("x");
-  });
-});
-
-describe("video file dialog", () => {
-  const json = (body: unknown, status = 200) =>
-    new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
-
-  it("sends the session token and returns the chosen path or null", async () => {
-    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      if (input === "/api/session") return json({ token: "secret" });
-      expect(new Headers(init?.headers).get("x-eyepiece-token")).toBe("secret");
-      return json({ path: "C:\Videos\clip.mkv" });
-    });
-    await expect(pickVideoFile(fetcher as typeof fetch)).resolves.toBe("C:\Videos\clip.mkv");
-    fetcher.mockImplementation(async (input: RequestInfo | URL) =>
-      input === "/api/session" ? json({ token: "secret" }) : json({ path: null }),
-    );
-    await expect(pickVideoFile(fetcher as typeof fetch)).resolves.toBeNull();
-  });
-
-  it("reports dialog failures", async () => {
-    const fetcher = vi.fn(async (input: RequestInfo | URL) =>
-      input === "/api/session" ? json({ token: "t" }) : json({ error: "no file dialog available" }),
-    );
-    await expect(pickVideoFile(fetcher as typeof fetch)).rejects.toThrow("no file dialog available");
-    fetcher.mockImplementation(async (input: RequestInfo | URL) =>
-      input === "/api/session" ? json({ token: "t" }) : new Response("Forbidden", { status: 403 }),
-    );
-    await expect(pickVideoFile(fetcher as typeof fetch)).rejects.toThrow("403");
   });
 });

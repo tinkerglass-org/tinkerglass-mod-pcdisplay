@@ -98,6 +98,9 @@ export namespace eyepiece {
                 /** Envelope setGogglesSetting */
                 setGogglesSetting?: (eyepiece.rpc.v1.ISetGogglesSetting|null);
 
+                /** Envelope pickVideoFile */
+                pickVideoFile?: (eyepiece.rpc.v1.IPickVideoFile|null);
+
                 /** Envelope state */
                 state?: (eyepiece.rpc.v1.IState|null);
 
@@ -124,6 +127,9 @@ export namespace eyepiece {
 
                 /** Envelope goggles */
                 goggles?: (eyepiece.rpc.v1.IGoggles|null);
+
+                /** Envelope pickedFile */
+                pickedFile?: (eyepiece.rpc.v1.IPickedFile|null);
 
                 /** Envelope video */
                 video?: (eyepiece.rpc.v1.IVideo|null);
@@ -216,6 +222,9 @@ export namespace eyepiece {
                 /** Envelope setGogglesSetting. */
                 public setGogglesSetting?: (eyepiece.rpc.v1.ISetGogglesSetting|null);
 
+                /** Envelope pickVideoFile. */
+                public pickVideoFile?: (eyepiece.rpc.v1.IPickVideoFile|null);
+
                 /** Envelope state. */
                 public state?: (eyepiece.rpc.v1.IState|null);
 
@@ -242,6 +251,9 @@ export namespace eyepiece {
 
                 /** Envelope goggles. */
                 public goggles?: (eyepiece.rpc.v1.IGoggles|null);
+
+                /** Envelope pickedFile. */
+                public pickedFile?: (eyepiece.rpc.v1.IPickedFile|null);
 
                 /** Envelope video. */
                 public video?: (eyepiece.rpc.v1.IVideo|null);
@@ -283,7 +295,7 @@ export namespace eyepiece {
                 public configureAck?: (eyepiece.rpc.v1.IAcknowledgement|null);
 
                 /** Envelope message. */
-                public message?: ("getState"|"setProperties"|"start"|"stop"|"restart"|"recenter"|"forceIdr"|"setPreview"|"setCommandLine"|"listKmsOutputs"|"setGogglesSetting"|"state"|"error"|"log"|"pose"|"metrics"|"preview"|"acknowledged"|"kmsOutputs"|"goggles"|"video"|"ping"|"control"|"guiAlpha"|"pong"|"frame"|"info"|"keyRequest"|"guiAlphaAck"|"paneAlpha"|"paneAlphaAck"|"configure"|"configureAck");
+                public message?: ("getState"|"setProperties"|"start"|"stop"|"restart"|"recenter"|"forceIdr"|"setPreview"|"setCommandLine"|"listKmsOutputs"|"setGogglesSetting"|"pickVideoFile"|"state"|"error"|"log"|"pose"|"metrics"|"preview"|"acknowledged"|"kmsOutputs"|"goggles"|"pickedFile"|"video"|"ping"|"control"|"guiAlpha"|"pong"|"frame"|"info"|"keyRequest"|"guiAlphaAck"|"paneAlpha"|"paneAlphaAck"|"configure"|"configureAck");
 
                 /**
                  * Creates a new Envelope instance using the specified properties.
@@ -1633,6 +1645,97 @@ export namespace eyepiece {
                 public static getTypeUrl(typeUrlPrefix?: string): string;
             }
 
+            /** Properties of a PickVideoFile. */
+            interface IPickVideoFile {
+            }
+
+            /** Represents a PickVideoFile. */
+            class PickVideoFile implements IPickVideoFile {
+
+                /**
+                 * Constructs a new PickVideoFile.
+                 * @param [properties] Properties to set
+                 */
+                constructor(properties?: eyepiece.rpc.v1.IPickVideoFile);
+
+                /**
+                 * Creates a new PickVideoFile instance using the specified properties.
+                 * @param [properties] Properties to set
+                 * @returns PickVideoFile instance
+                 */
+                public static create(properties?: eyepiece.rpc.v1.IPickVideoFile): eyepiece.rpc.v1.PickVideoFile;
+
+                /**
+                 * Encodes the specified PickVideoFile message. Does not implicitly {@link eyepiece.rpc.v1.PickVideoFile.verify|verify} messages.
+                 * @param message PickVideoFile message or plain object to encode
+                 * @param [writer] Writer to encode to
+                 * @returns Writer
+                 */
+                public static encode(message: eyepiece.rpc.v1.IPickVideoFile, writer?: $protobuf.Writer): $protobuf.Writer;
+
+                /**
+                 * Encodes the specified PickVideoFile message, length delimited. Does not implicitly {@link eyepiece.rpc.v1.PickVideoFile.verify|verify} messages.
+                 * @param message PickVideoFile message or plain object to encode
+                 * @param [writer] Writer to encode to
+                 * @returns Writer
+                 */
+                public static encodeDelimited(message: eyepiece.rpc.v1.IPickVideoFile, writer?: $protobuf.Writer): $protobuf.Writer;
+
+                /**
+                 * Decodes a PickVideoFile message from the specified reader or buffer.
+                 * @param reader Reader or buffer to decode from
+                 * @param [length] Message length if known beforehand
+                 * @returns PickVideoFile
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                public static decode(reader: ($protobuf.Reader|Uint8Array), length?: number): eyepiece.rpc.v1.PickVideoFile;
+
+                /**
+                 * Decodes a PickVideoFile message from the specified reader or buffer, length delimited.
+                 * @param reader Reader or buffer to decode from
+                 * @returns PickVideoFile
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                public static decodeDelimited(reader: ($protobuf.Reader|Uint8Array)): eyepiece.rpc.v1.PickVideoFile;
+
+                /**
+                 * Verifies a PickVideoFile message.
+                 * @param message Plain object to verify
+                 * @returns `null` if valid, otherwise the reason why it is not
+                 */
+                public static verify(message: { [k: string]: any }): (string|null);
+
+                /**
+                 * Creates a PickVideoFile message from a plain object. Also converts values to their respective internal types.
+                 * @param object Plain object
+                 * @returns PickVideoFile
+                 */
+                public static fromObject(object: { [k: string]: any }): eyepiece.rpc.v1.PickVideoFile;
+
+                /**
+                 * Creates a plain object from a PickVideoFile message. Also converts values to other types if specified.
+                 * @param message PickVideoFile
+                 * @param [options] Conversion options
+                 * @returns Plain object
+                 */
+                public static toObject(message: eyepiece.rpc.v1.PickVideoFile, options?: $protobuf.IConversionOptions): { [k: string]: any };
+
+                /**
+                 * Converts this PickVideoFile to JSON.
+                 * @returns JSON object
+                 */
+                public toJSON(): { [k: string]: any };
+
+                /**
+                 * Gets the default type url for PickVideoFile
+                 * @param [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+                 * @returns The default type url
+                 */
+                public static getTypeUrl(typeUrlPrefix?: string): string;
+            }
+
             /** Properties of a State. */
             interface IState {
 
@@ -2570,6 +2673,103 @@ export namespace eyepiece {
 
                 /**
                  * Gets the default type url for KmsOutputs
+                 * @param [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+                 * @returns The default type url
+                 */
+                public static getTypeUrl(typeUrlPrefix?: string): string;
+            }
+
+            /** Properties of a PickedFile. */
+            interface IPickedFile {
+
+                /** PickedFile path */
+                path?: (string|null);
+            }
+
+            /** Represents a PickedFile. */
+            class PickedFile implements IPickedFile {
+
+                /**
+                 * Constructs a new PickedFile.
+                 * @param [properties] Properties to set
+                 */
+                constructor(properties?: eyepiece.rpc.v1.IPickedFile);
+
+                /** PickedFile path. */
+                public path?: (string|null);
+
+                /**
+                 * Creates a new PickedFile instance using the specified properties.
+                 * @param [properties] Properties to set
+                 * @returns PickedFile instance
+                 */
+                public static create(properties?: eyepiece.rpc.v1.IPickedFile): eyepiece.rpc.v1.PickedFile;
+
+                /**
+                 * Encodes the specified PickedFile message. Does not implicitly {@link eyepiece.rpc.v1.PickedFile.verify|verify} messages.
+                 * @param message PickedFile message or plain object to encode
+                 * @param [writer] Writer to encode to
+                 * @returns Writer
+                 */
+                public static encode(message: eyepiece.rpc.v1.IPickedFile, writer?: $protobuf.Writer): $protobuf.Writer;
+
+                /**
+                 * Encodes the specified PickedFile message, length delimited. Does not implicitly {@link eyepiece.rpc.v1.PickedFile.verify|verify} messages.
+                 * @param message PickedFile message or plain object to encode
+                 * @param [writer] Writer to encode to
+                 * @returns Writer
+                 */
+                public static encodeDelimited(message: eyepiece.rpc.v1.IPickedFile, writer?: $protobuf.Writer): $protobuf.Writer;
+
+                /**
+                 * Decodes a PickedFile message from the specified reader or buffer.
+                 * @param reader Reader or buffer to decode from
+                 * @param [length] Message length if known beforehand
+                 * @returns PickedFile
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                public static decode(reader: ($protobuf.Reader|Uint8Array), length?: number): eyepiece.rpc.v1.PickedFile;
+
+                /**
+                 * Decodes a PickedFile message from the specified reader or buffer, length delimited.
+                 * @param reader Reader or buffer to decode from
+                 * @returns PickedFile
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                public static decodeDelimited(reader: ($protobuf.Reader|Uint8Array)): eyepiece.rpc.v1.PickedFile;
+
+                /**
+                 * Verifies a PickedFile message.
+                 * @param message Plain object to verify
+                 * @returns `null` if valid, otherwise the reason why it is not
+                 */
+                public static verify(message: { [k: string]: any }): (string|null);
+
+                /**
+                 * Creates a PickedFile message from a plain object. Also converts values to their respective internal types.
+                 * @param object Plain object
+                 * @returns PickedFile
+                 */
+                public static fromObject(object: { [k: string]: any }): eyepiece.rpc.v1.PickedFile;
+
+                /**
+                 * Creates a plain object from a PickedFile message. Also converts values to other types if specified.
+                 * @param message PickedFile
+                 * @param [options] Conversion options
+                 * @returns Plain object
+                 */
+                public static toObject(message: eyepiece.rpc.v1.PickedFile, options?: $protobuf.IConversionOptions): { [k: string]: any };
+
+                /**
+                 * Converts this PickedFile to JSON.
+                 * @returns JSON object
+                 */
+                public toJSON(): { [k: string]: any };
+
+                /**
+                 * Gets the default type url for PickedFile
                  * @param [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
                  * @returns The default type url
                  */

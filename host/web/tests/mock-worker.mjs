@@ -4,7 +4,6 @@ export function installMockWorker(schema) {
   const paneUpdates = [];
   const propertyUpdates = [];
   const previewUpdates = [];
-  const fileDialogs = [];
   let runningValues = {};
   let running = false;
   let failNextSetting = false;
@@ -14,7 +13,6 @@ export function installMockWorker(schema) {
     paneUpdates,
     propertyUpdates,
     previewUpdates,
-    fileDialogs,
     quits: 0,
     failNextSetting() {
       failNextSetting = true;
@@ -53,12 +51,6 @@ export function installMockWorker(schema) {
     if (typeof input === "string" && input === "/api/quit") {
       window.mockWorker.quits += 1;
       return Promise.resolve(new Response(JSON.stringify({ quitting: true }), { headers: { "Content-Type": "application/json" } }));
-    }
-    if (typeof input === "string" && input === "/api/pick-file") {
-      fileDialogs.push(new Headers(init?.headers).get("x-eyepiece-token"));
-      return Promise.resolve(
-        new Response(JSON.stringify({ path: "/videos/clip.mkv" }), { headers: { "Content-Type": "application/json" } }),
-      );
     }
     if (typeof input === "string" && input === "/api/session") {
       return Promise.resolve(
@@ -143,6 +135,8 @@ export function installMockWorker(schema) {
         this.reply({ id: request.id, state: state() });
       } else if (request.getState) {
         this.reply({ id: request.id, state: state() });
+      } else if (request.pickVideoFile) {
+        this.reply({ id: request.id, pickedFile: { path: "/videos/clip.mkv" } });
       } else if (request.listKmsOutputs) {
         this.reply({ id: request.id, kmsOutputs: { outputs: ["HDMI-A-1", "DP-1"] } });
       } else {

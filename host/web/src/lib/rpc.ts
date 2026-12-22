@@ -20,6 +20,7 @@ export type RpcCommand = Pick<
   | "setCommandLine"
   | "listKmsOutputs"
   | "setGogglesSetting"
+  | "pickVideoFile"
 >;
 
 export async function previewCommand(enabled: boolean, keyframesOnly = false): Promise<RpcCommand> {
@@ -40,21 +41,6 @@ export async function previewCommand(enabled: boolean, keyframesOnly = false): P
       keyframesOnly,
     },
   };
-}
-
-/**
- * Shows eyepiece-pc's file dialog on this computer (the web UI only runs on loopback, so the PC
- * is the one the user sits at) and resolves with the chosen path, or null when cancelled. A browser
- * file input would never reveal the path, and eyepiece-pc opens the file itself.
- */
-export async function pickVideoFile(fetcher: typeof fetch = fetch): Promise<string | null> {
-  const session = await fetcher("/api/session", { cache: "no-store" });
-  if (!session.ok) throw new Error(`Backend session request failed (${session.status})`);
-  const { token } = (await session.json()) as { token: string };
-  const response = await fetcher("/api/pick-file", { cache: "no-store", headers: { "x-eyepiece-token": token } });
-  const body = (await response.json().catch(() => ({}))) as { path?: string | null; error?: string };
-  if (!response.ok || body.error) throw new Error(body.error ?? `File dialog request failed (${response.status})`);
-  return body.path ?? null;
 }
 
 /** Asks eyepiece-pc to quit: the stream stops and the web UI server exits. */
@@ -102,7 +88,7 @@ export class RpcClient {
     {
       resolve: (response: RpcResponse) => void;
       reject: (error: Error) => void;
-      timeout: ReturnType<typeof setTimeout>;
+      timeout?: ReturnType<typeof setTimeout>;
     }
   >();
 
@@ -210,10 +196,13 @@ export class RpcClient {
       return Promise.reject(error instanceof Error ? error : new Error(String(error)));
     }
     return new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => {
-        this.pending.delete(id);
-        reject(new Error("RPC request timed out"));
-      }, 15_000);
+      // a file dialog stays open for as long as the user takes
+      const timeout = command.pickVideoFile
+        ? undefined
+        : setTimeout(() => {
+            this.pending.delete(id);
+            reject(new Error("RPC request timed out"));
+          }, 15_000);
       this.pending.set(id, { resolve, reject, timeout });
     });
   }
@@ -244,9 +233,18 @@ export class RpcClient {
       if (validation) throw new Error(`Invalid RPC response: ${validation}`);
       if (
         !envelope.message ||
-        !["state", "error", "log", "pose", "metrics", "preview", "acknowledged", "kmsOutputs", "goggles"].includes(
-          envelope.message,
-        )
+        ![
+          "state",
+          "error",
+          "log",
+          "pose",
+          "metrics",
+          "preview",
+          "acknowledged",
+          "kmsOutputs",
+          "goggles",
+          "pickedFile",
+        ].includes(envelope.message)
       ) {
         throw new Error("Unexpected RPC response message");
       }

@@ -154,6 +154,7 @@ export const eyepiece = $root.eyepiece = (() => {
                  * @property {eyepiece.rpc.v1.ISetCommandLine|null} [setCommandLine] Envelope setCommandLine
                  * @property {eyepiece.rpc.v1.IListKmsOutputs|null} [listKmsOutputs] Envelope listKmsOutputs
                  * @property {eyepiece.rpc.v1.ISetGogglesSetting|null} [setGogglesSetting] Envelope setGogglesSetting
+                 * @property {eyepiece.rpc.v1.IPickVideoFile|null} [pickVideoFile] Envelope pickVideoFile
                  * @property {eyepiece.rpc.v1.IState|null} [state] Envelope state
                  * @property {eyepiece.rpc.v1.IError|null} [error] Envelope error
                  * @property {eyepiece.rpc.v1.ILog|null} [log] Envelope log
@@ -163,6 +164,7 @@ export const eyepiece = $root.eyepiece = (() => {
                  * @property {boolean|null} [acknowledged] Envelope acknowledged
                  * @property {eyepiece.rpc.v1.IKmsOutputs|null} [kmsOutputs] Envelope kmsOutputs
                  * @property {eyepiece.rpc.v1.IGoggles|null} [goggles] Envelope goggles
+                 * @property {eyepiece.rpc.v1.IPickedFile|null} [pickedFile] Envelope pickedFile
                  * @property {eyepiece.rpc.v1.IVideo|null} [video] Envelope video
                  * @property {eyepiece.rpc.v1.IPing|null} [ping] Envelope ping
                  * @property {eyepiece.rpc.v1.IControl|null} [control] Envelope control
@@ -306,6 +308,14 @@ export const eyepiece = $root.eyepiece = (() => {
                 Envelope.prototype.setGogglesSetting = null;
 
                 /**
+                 * Envelope pickVideoFile.
+                 * @member {eyepiece.rpc.v1.IPickVideoFile|null|undefined} pickVideoFile
+                 * @memberof eyepiece.rpc.v1.Envelope
+                 * @instance
+                 */
+                Envelope.prototype.pickVideoFile = null;
+
+                /**
                  * Envelope state.
                  * @member {eyepiece.rpc.v1.IState|null|undefined} state
                  * @memberof eyepiece.rpc.v1.Envelope
@@ -376,6 +386,14 @@ export const eyepiece = $root.eyepiece = (() => {
                  * @instance
                  */
                 Envelope.prototype.goggles = null;
+
+                /**
+                 * Envelope pickedFile.
+                 * @member {eyepiece.rpc.v1.IPickedFile|null|undefined} pickedFile
+                 * @memberof eyepiece.rpc.v1.Envelope
+                 * @instance
+                 */
+                Envelope.prototype.pickedFile = null;
 
                 /**
                  * Envelope video.
@@ -504,12 +522,12 @@ export const eyepiece = $root.eyepiece = (() => {
 
                 /**
                  * Envelope message.
-                 * @member {"getState"|"setProperties"|"start"|"stop"|"restart"|"recenter"|"forceIdr"|"setPreview"|"setCommandLine"|"listKmsOutputs"|"setGogglesSetting"|"state"|"error"|"log"|"pose"|"metrics"|"preview"|"acknowledged"|"kmsOutputs"|"goggles"|"video"|"ping"|"control"|"guiAlpha"|"pong"|"frame"|"info"|"keyRequest"|"guiAlphaAck"|"paneAlpha"|"paneAlphaAck"|"configure"|"configureAck"|undefined} message
+                 * @member {"getState"|"setProperties"|"start"|"stop"|"restart"|"recenter"|"forceIdr"|"setPreview"|"setCommandLine"|"listKmsOutputs"|"setGogglesSetting"|"pickVideoFile"|"state"|"error"|"log"|"pose"|"metrics"|"preview"|"acknowledged"|"kmsOutputs"|"goggles"|"pickedFile"|"video"|"ping"|"control"|"guiAlpha"|"pong"|"frame"|"info"|"keyRequest"|"guiAlphaAck"|"paneAlpha"|"paneAlphaAck"|"configure"|"configureAck"|undefined} message
                  * @memberof eyepiece.rpc.v1.Envelope
                  * @instance
                  */
                 Object.defineProperty(Envelope.prototype, "message", {
-                    get: $util.oneOfGetter($oneOfFields = ["getState", "setProperties", "start", "stop", "restart", "recenter", "forceIdr", "setPreview", "setCommandLine", "listKmsOutputs", "setGogglesSetting", "state", "error", "log", "pose", "metrics", "preview", "acknowledged", "kmsOutputs", "goggles", "video", "ping", "control", "guiAlpha", "pong", "frame", "info", "keyRequest", "guiAlphaAck", "paneAlpha", "paneAlphaAck", "configure", "configureAck"]),
+                    get: $util.oneOfGetter($oneOfFields = ["getState", "setProperties", "start", "stop", "restart", "recenter", "forceIdr", "setPreview", "setCommandLine", "listKmsOutputs", "setGogglesSetting", "pickVideoFile", "state", "error", "log", "pose", "metrics", "preview", "acknowledged", "kmsOutputs", "goggles", "pickedFile", "video", "ping", "control", "guiAlpha", "pong", "frame", "info", "keyRequest", "guiAlphaAck", "paneAlpha", "paneAlphaAck", "configure", "configureAck"]),
                     set: $util.oneOfSetter($oneOfFields)
                 });
 
@@ -569,6 +587,8 @@ export const eyepiece = $root.eyepiece = (() => {
                         $root.eyepiece.rpc.v1.ListKmsOutputs.encode(message.listKmsOutputs, writer.uint32(/* id 19, wireType 2 =*/154).fork(), q + 1).ldelim();
                     if (message.setGogglesSetting != null && Object.hasOwnProperty.call(message, "setGogglesSetting"))
                         $root.eyepiece.rpc.v1.SetGogglesSetting.encode(message.setGogglesSetting, writer.uint32(/* id 20, wireType 2 =*/162).fork(), q + 1).ldelim();
+                    if (message.pickVideoFile != null && Object.hasOwnProperty.call(message, "pickVideoFile"))
+                        $root.eyepiece.rpc.v1.PickVideoFile.encode(message.pickVideoFile, writer.uint32(/* id 21, wireType 2 =*/170).fork(), q + 1).ldelim();
                     if (message.state != null && Object.hasOwnProperty.call(message, "state"))
                         $root.eyepiece.rpc.v1.State.encode(message.state, writer.uint32(/* id 30, wireType 2 =*/242).fork(), q + 1).ldelim();
                     if (message.error != null && Object.hasOwnProperty.call(message, "error"))
@@ -587,6 +607,8 @@ export const eyepiece = $root.eyepiece = (() => {
                         $root.eyepiece.rpc.v1.KmsOutputs.encode(message.kmsOutputs, writer.uint32(/* id 37, wireType 2 =*/298).fork(), q + 1).ldelim();
                     if (message.goggles != null && Object.hasOwnProperty.call(message, "goggles"))
                         $root.eyepiece.rpc.v1.Goggles.encode(message.goggles, writer.uint32(/* id 38, wireType 2 =*/306).fork(), q + 1).ldelim();
+                    if (message.pickedFile != null && Object.hasOwnProperty.call(message, "pickedFile"))
+                        $root.eyepiece.rpc.v1.PickedFile.encode(message.pickedFile, writer.uint32(/* id 39, wireType 2 =*/314).fork(), q + 1).ldelim();
                     if (message.video != null && Object.hasOwnProperty.call(message, "video"))
                         $root.eyepiece.rpc.v1.Video.encode(message.video, writer.uint32(/* id 50, wireType 2 =*/402).fork(), q + 1).ldelim();
                     if (message.ping != null && Object.hasOwnProperty.call(message, "ping"))
@@ -719,6 +741,10 @@ export const eyepiece = $root.eyepiece = (() => {
                                 message.setGogglesSetting = $root.eyepiece.rpc.v1.SetGogglesSetting.decode(reader, reader.uint32(), undefined, long + 1);
                                 break;
                             }
+                        case 21: {
+                                message.pickVideoFile = $root.eyepiece.rpc.v1.PickVideoFile.decode(reader, reader.uint32(), undefined, long + 1);
+                                break;
+                            }
                         case 30: {
                                 message.state = $root.eyepiece.rpc.v1.State.decode(reader, reader.uint32(), undefined, long + 1);
                                 break;
@@ -753,6 +779,10 @@ export const eyepiece = $root.eyepiece = (() => {
                             }
                         case 38: {
                                 message.goggles = $root.eyepiece.rpc.v1.Goggles.decode(reader, reader.uint32(), undefined, long + 1);
+                                break;
+                            }
+                        case 39: {
+                                message.pickedFile = $root.eyepiece.rpc.v1.PickedFile.decode(reader, reader.uint32(), undefined, long + 1);
                                 break;
                             }
                         case 50: {
@@ -975,6 +1005,16 @@ export const eyepiece = $root.eyepiece = (() => {
                                 return "setGogglesSetting." + error;
                         }
                     }
+                    if (message.pickVideoFile != null && Object.hasOwnProperty.call(message, "pickVideoFile")) {
+                        if (properties.message === 1)
+                            return "message: multiple values";
+                        properties.message = 1;
+                        {
+                            let error = $root.eyepiece.rpc.v1.PickVideoFile.verify(message.pickVideoFile, long + 1);
+                            if (error)
+                                return "pickVideoFile." + error;
+                        }
+                    }
                     if (message.state != null && Object.hasOwnProperty.call(message, "state")) {
                         if (properties.message === 1)
                             return "message: multiple values";
@@ -1060,6 +1100,16 @@ export const eyepiece = $root.eyepiece = (() => {
                             let error = $root.eyepiece.rpc.v1.Goggles.verify(message.goggles, long + 1);
                             if (error)
                                 return "goggles." + error;
+                        }
+                    }
+                    if (message.pickedFile != null && Object.hasOwnProperty.call(message, "pickedFile")) {
+                        if (properties.message === 1)
+                            return "message: multiple values";
+                        properties.message = 1;
+                        {
+                            let error = $root.eyepiece.rpc.v1.PickedFile.verify(message.pickedFile, long + 1);
+                            if (error)
+                                return "pickedFile." + error;
                         }
                     }
                     if (message.video != null && Object.hasOwnProperty.call(message, "video")) {
@@ -1274,6 +1324,11 @@ export const eyepiece = $root.eyepiece = (() => {
                             throw TypeError(".eyepiece.rpc.v1.Envelope.setGogglesSetting: object expected");
                         message.setGogglesSetting = $root.eyepiece.rpc.v1.SetGogglesSetting.fromObject(object.setGogglesSetting, long + 1);
                     }
+                    if (object.pickVideoFile != null) {
+                        if (!$util.isObject(object.pickVideoFile))
+                            throw TypeError(".eyepiece.rpc.v1.Envelope.pickVideoFile: object expected");
+                        message.pickVideoFile = $root.eyepiece.rpc.v1.PickVideoFile.fromObject(object.pickVideoFile, long + 1);
+                    }
                     if (object.state != null) {
                         if (!$util.isObject(object.state))
                             throw TypeError(".eyepiece.rpc.v1.Envelope.state: object expected");
@@ -1315,6 +1370,11 @@ export const eyepiece = $root.eyepiece = (() => {
                         if (!$util.isObject(object.goggles))
                             throw TypeError(".eyepiece.rpc.v1.Envelope.goggles: object expected");
                         message.goggles = $root.eyepiece.rpc.v1.Goggles.fromObject(object.goggles, long + 1);
+                    }
+                    if (object.pickedFile != null) {
+                        if (!$util.isObject(object.pickedFile))
+                            throw TypeError(".eyepiece.rpc.v1.Envelope.pickedFile: object expected");
+                        message.pickedFile = $root.eyepiece.rpc.v1.PickedFile.fromObject(object.pickedFile, long + 1);
                     }
                     if (object.video != null) {
                         if (!$util.isObject(object.video))
@@ -1471,6 +1531,11 @@ export const eyepiece = $root.eyepiece = (() => {
                         if (options.oneofs)
                             object.message = "setGogglesSetting";
                     }
+                    if (message.pickVideoFile != null && Object.hasOwnProperty.call(message, "pickVideoFile")) {
+                        object.pickVideoFile = $root.eyepiece.rpc.v1.PickVideoFile.toObject(message.pickVideoFile, options, q + 1);
+                        if (options.oneofs)
+                            object.message = "pickVideoFile";
+                    }
                     if (message.state != null && Object.hasOwnProperty.call(message, "state")) {
                         object.state = $root.eyepiece.rpc.v1.State.toObject(message.state, options, q + 1);
                         if (options.oneofs)
@@ -1515,6 +1580,11 @@ export const eyepiece = $root.eyepiece = (() => {
                         object.goggles = $root.eyepiece.rpc.v1.Goggles.toObject(message.goggles, options, q + 1);
                         if (options.oneofs)
                             object.message = "goggles";
+                    }
+                    if (message.pickedFile != null && Object.hasOwnProperty.call(message, "pickedFile")) {
+                        object.pickedFile = $root.eyepiece.rpc.v1.PickedFile.toObject(message.pickedFile, options, q + 1);
+                        if (options.oneofs)
+                            object.message = "pickedFile";
                     }
                     if (message.video != null && Object.hasOwnProperty.call(message, "video")) {
                         object.video = $root.eyepiece.rpc.v1.Video.toObject(message.video, options, q + 1);
@@ -4804,6 +4874,210 @@ export const eyepiece = $root.eyepiece = (() => {
                 return ListKmsOutputs;
             })();
 
+            v1.PickVideoFile = (function() {
+
+                /**
+                 * Properties of a PickVideoFile.
+                 * @memberof eyepiece.rpc.v1
+                 * @interface IPickVideoFile
+                 */
+
+                /**
+                 * Constructs a new PickVideoFile.
+                 * @memberof eyepiece.rpc.v1
+                 * @classdesc Represents a PickVideoFile.
+                 * @implements IPickVideoFile
+                 * @constructor
+                 * @param {eyepiece.rpc.v1.IPickVideoFile=} [properties] Properties to set
+                 */
+                function PickVideoFile(properties) {
+                    if (properties)
+                        for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
+                }
+
+                /**
+                 * Creates a new PickVideoFile instance using the specified properties.
+                 * @function create
+                 * @memberof eyepiece.rpc.v1.PickVideoFile
+                 * @static
+                 * @param {eyepiece.rpc.v1.IPickVideoFile=} [properties] Properties to set
+                 * @returns {eyepiece.rpc.v1.PickVideoFile} PickVideoFile instance
+                 */
+                PickVideoFile.create = function create(properties) {
+                    return new PickVideoFile(properties);
+                };
+
+                /**
+                 * Encodes the specified PickVideoFile message. Does not implicitly {@link eyepiece.rpc.v1.PickVideoFile.verify|verify} messages.
+                 * @function encode
+                 * @memberof eyepiece.rpc.v1.PickVideoFile
+                 * @static
+                 * @param {eyepiece.rpc.v1.IPickVideoFile} message PickVideoFile message or plain object to encode
+                 * @param {$protobuf.Writer} [writer] Writer to encode to
+                 * @returns {$protobuf.Writer} Writer
+                 */
+                PickVideoFile.encode = function encode(message, writer, q) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (q === undefined)
+                        q = 0;
+                    if (q > $util.recursionLimit)
+                        throw Error("max depth exceeded");
+                    return writer;
+                };
+
+                /**
+                 * Encodes the specified PickVideoFile message, length delimited. Does not implicitly {@link eyepiece.rpc.v1.PickVideoFile.verify|verify} messages.
+                 * @function encodeDelimited
+                 * @memberof eyepiece.rpc.v1.PickVideoFile
+                 * @static
+                 * @param {eyepiece.rpc.v1.IPickVideoFile} message PickVideoFile message or plain object to encode
+                 * @param {$protobuf.Writer} [writer] Writer to encode to
+                 * @returns {$protobuf.Writer} Writer
+                 */
+                PickVideoFile.encodeDelimited = function encodeDelimited(message, writer) {
+                    return this.encode(message, writer && writer.len ? writer.fork() : writer).ldelim();
+                };
+
+                /**
+                 * Decodes a PickVideoFile message from the specified reader or buffer.
+                 * @function decode
+                 * @memberof eyepiece.rpc.v1.PickVideoFile
+                 * @static
+                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+                 * @param {number} [length] Message length if known beforehand
+                 * @returns {eyepiece.rpc.v1.PickVideoFile} PickVideoFile
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                PickVideoFile.decode = function decode(reader, length, error, long) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (long === undefined)
+                        long = 0;
+                    if (long > $Reader.recursionLimit)
+                        throw Error("maximum nesting depth exceeded");
+                    let end, message;
+                    if (length === undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = new $root.eyepiece.rpc.v1.PickVideoFile();
+                    while (reader.pos < end) {
+                        let tag = reader.uint32();
+                        if (tag === error)
+                            break;
+                        switch (tag >>> 3) {
+                        default:
+                            reader.skipType(tag & 7, long);
+                            break;
+                        }
+                    }
+                    if (length !== undefined) {
+                        if (reader.pos !== end)
+                            throw RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    return message;
+                };
+
+                /**
+                 * Decodes a PickVideoFile message from the specified reader or buffer, length delimited.
+                 * @function decodeDelimited
+                 * @memberof eyepiece.rpc.v1.PickVideoFile
+                 * @static
+                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+                 * @returns {eyepiece.rpc.v1.PickVideoFile} PickVideoFile
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                PickVideoFile.decodeDelimited = function decodeDelimited(reader) {
+                    if (!(reader instanceof $Reader))
+                        reader = new $Reader(reader);
+                    return this.decode(reader, reader.uint32());
+                };
+
+                /**
+                 * Verifies a PickVideoFile message.
+                 * @function verify
+                 * @memberof eyepiece.rpc.v1.PickVideoFile
+                 * @static
+                 * @param {Object.<string,*>} message Plain object to verify
+                 * @returns {string|null} `null` if valid, otherwise the reason why it is not
+                 */
+                PickVideoFile.verify = function verify(message, long) {
+                    if (typeof message !== "object" || message === null)
+                        return "object expected";
+                    if (long === undefined)
+                        long = 0;
+                    if (long > $util.recursionLimit)
+                        return "maximum nesting depth exceeded";
+                    return null;
+                };
+
+                /**
+                 * Creates a PickVideoFile message from a plain object. Also converts values to their respective internal types.
+                 * @function fromObject
+                 * @memberof eyepiece.rpc.v1.PickVideoFile
+                 * @static
+                 * @param {Object.<string,*>} object Plain object
+                 * @returns {eyepiece.rpc.v1.PickVideoFile} PickVideoFile
+                 */
+                PickVideoFile.fromObject = function fromObject(object, long) {
+                    if (object instanceof $root.eyepiece.rpc.v1.PickVideoFile)
+                        return object;
+                    return new $root.eyepiece.rpc.v1.PickVideoFile();
+                };
+
+                /**
+                 * Creates a plain object from a PickVideoFile message. Also converts values to other types if specified.
+                 * @function toObject
+                 * @memberof eyepiece.rpc.v1.PickVideoFile
+                 * @static
+                 * @param {eyepiece.rpc.v1.PickVideoFile} message PickVideoFile
+                 * @param {$protobuf.IConversionOptions} [options] Conversion options
+                 * @returns {Object.<string,*>} Plain object
+                 */
+                PickVideoFile.toObject = function toObject() {
+                    return {};
+                };
+
+                /**
+                 * Converts this PickVideoFile to JSON.
+                 * @function toJSON
+                 * @memberof eyepiece.rpc.v1.PickVideoFile
+                 * @instance
+                 * @returns {Object.<string,*>} JSON object
+                 */
+                PickVideoFile.prototype.toJSON = function toJSON() {
+                    return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+                };
+
+                /**
+                 * Gets the default type url for PickVideoFile
+                 * @function getTypeUrl
+                 * @memberof eyepiece.rpc.v1.PickVideoFile
+                 * @static
+                 * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+                 * @returns {string} The default type url
+                 */
+                PickVideoFile.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+                    if (typeUrlPrefix === undefined) {
+                        typeUrlPrefix = "type.googleapis.com";
+                    }
+                    return typeUrlPrefix + "/eyepiece.rpc.v1.PickVideoFile";
+                };
+
+                return PickVideoFile;
+            })();
+
             v1.State = (function() {
 
                 /**
@@ -7613,6 +7887,261 @@ export const eyepiece = $root.eyepiece = (() => {
                 };
 
                 return KmsOutputs;
+            })();
+
+            v1.PickedFile = (function() {
+
+                /**
+                 * Properties of a PickedFile.
+                 * @memberof eyepiece.rpc.v1
+                 * @interface IPickedFile
+                 * @property {string|null} [path] PickedFile path
+                 */
+
+                /**
+                 * Constructs a new PickedFile.
+                 * @memberof eyepiece.rpc.v1
+                 * @classdesc Represents a PickedFile.
+                 * @implements IPickedFile
+                 * @constructor
+                 * @param {eyepiece.rpc.v1.IPickedFile=} [properties] Properties to set
+                 */
+                function PickedFile(properties) {
+                    if (properties)
+                        for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
+                }
+
+                /**
+                 * PickedFile path.
+                 * @member {string|null|undefined} path
+                 * @memberof eyepiece.rpc.v1.PickedFile
+                 * @instance
+                 */
+                PickedFile.prototype.path = null;
+
+                // OneOf field names bound to virtual getters and setters
+                let $oneOfFields;
+
+                // Virtual OneOf for proto3 optional field
+                Object.defineProperty(PickedFile.prototype, "_path", {
+                    get: $util.oneOfGetter($oneOfFields = ["path"]),
+                    set: $util.oneOfSetter($oneOfFields)
+                });
+
+                /**
+                 * Creates a new PickedFile instance using the specified properties.
+                 * @function create
+                 * @memberof eyepiece.rpc.v1.PickedFile
+                 * @static
+                 * @param {eyepiece.rpc.v1.IPickedFile=} [properties] Properties to set
+                 * @returns {eyepiece.rpc.v1.PickedFile} PickedFile instance
+                 */
+                PickedFile.create = function create(properties) {
+                    return new PickedFile(properties);
+                };
+
+                /**
+                 * Encodes the specified PickedFile message. Does not implicitly {@link eyepiece.rpc.v1.PickedFile.verify|verify} messages.
+                 * @function encode
+                 * @memberof eyepiece.rpc.v1.PickedFile
+                 * @static
+                 * @param {eyepiece.rpc.v1.IPickedFile} message PickedFile message or plain object to encode
+                 * @param {$protobuf.Writer} [writer] Writer to encode to
+                 * @returns {$protobuf.Writer} Writer
+                 */
+                PickedFile.encode = function encode(message, writer, q) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (q === undefined)
+                        q = 0;
+                    if (q > $util.recursionLimit)
+                        throw Error("max depth exceeded");
+                    if (message.path != null && Object.hasOwnProperty.call(message, "path"))
+                        writer.uint32(/* id 1, wireType 2 =*/10).string(message.path);
+                    return writer;
+                };
+
+                /**
+                 * Encodes the specified PickedFile message, length delimited. Does not implicitly {@link eyepiece.rpc.v1.PickedFile.verify|verify} messages.
+                 * @function encodeDelimited
+                 * @memberof eyepiece.rpc.v1.PickedFile
+                 * @static
+                 * @param {eyepiece.rpc.v1.IPickedFile} message PickedFile message or plain object to encode
+                 * @param {$protobuf.Writer} [writer] Writer to encode to
+                 * @returns {$protobuf.Writer} Writer
+                 */
+                PickedFile.encodeDelimited = function encodeDelimited(message, writer) {
+                    return this.encode(message, writer && writer.len ? writer.fork() : writer).ldelim();
+                };
+
+                /**
+                 * Decodes a PickedFile message from the specified reader or buffer.
+                 * @function decode
+                 * @memberof eyepiece.rpc.v1.PickedFile
+                 * @static
+                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+                 * @param {number} [length] Message length if known beforehand
+                 * @returns {eyepiece.rpc.v1.PickedFile} PickedFile
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                PickedFile.decode = function decode(reader, length, error, long) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (long === undefined)
+                        long = 0;
+                    if (long > $Reader.recursionLimit)
+                        throw Error("maximum nesting depth exceeded");
+                    let end, message;
+                    if (length === undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = new $root.eyepiece.rpc.v1.PickedFile();
+                    while (reader.pos < end) {
+                        let tag = reader.uint32();
+                        if (tag === error)
+                            break;
+                        switch (tag >>> 3) {
+                        case 1: {
+                                message.path = reader.string();
+                                break;
+                            }
+                        default:
+                            reader.skipType(tag & 7, long);
+                            break;
+                        }
+                    }
+                    if (length !== undefined) {
+                        if (reader.pos !== end)
+                            throw RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    return message;
+                };
+
+                /**
+                 * Decodes a PickedFile message from the specified reader or buffer, length delimited.
+                 * @function decodeDelimited
+                 * @memberof eyepiece.rpc.v1.PickedFile
+                 * @static
+                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+                 * @returns {eyepiece.rpc.v1.PickedFile} PickedFile
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                PickedFile.decodeDelimited = function decodeDelimited(reader) {
+                    if (!(reader instanceof $Reader))
+                        reader = new $Reader(reader);
+                    return this.decode(reader, reader.uint32());
+                };
+
+                /**
+                 * Verifies a PickedFile message.
+                 * @function verify
+                 * @memberof eyepiece.rpc.v1.PickedFile
+                 * @static
+                 * @param {Object.<string,*>} message Plain object to verify
+                 * @returns {string|null} `null` if valid, otherwise the reason why it is not
+                 */
+                PickedFile.verify = function verify(message, long) {
+                    if (typeof message !== "object" || message === null)
+                        return "object expected";
+                    if (long === undefined)
+                        long = 0;
+                    if (long > $util.recursionLimit)
+                        return "maximum nesting depth exceeded";
+                    let properties = {};
+                    if (message.path != null && Object.hasOwnProperty.call(message, "path")) {
+                        properties._path = 1;
+                        if (!$util.isString(message.path))
+                            return "path: string expected";
+                    }
+                    return null;
+                };
+
+                /**
+                 * Creates a PickedFile message from a plain object. Also converts values to their respective internal types.
+                 * @function fromObject
+                 * @memberof eyepiece.rpc.v1.PickedFile
+                 * @static
+                 * @param {Object.<string,*>} object Plain object
+                 * @returns {eyepiece.rpc.v1.PickedFile} PickedFile
+                 */
+                PickedFile.fromObject = function fromObject(object, long) {
+                    if (object instanceof $root.eyepiece.rpc.v1.PickedFile)
+                        return object;
+                    if (!$util.isObject(object))
+                        throw TypeError(".eyepiece.rpc.v1.PickedFile: object expected");
+                    if (long === undefined)
+                        long = 0;
+                    if (long > $util.recursionLimit)
+                        throw Error("maximum nesting depth exceeded");
+                    let message = new $root.eyepiece.rpc.v1.PickedFile();
+                    if (object.path != null)
+                        message.path = String(object.path);
+                    return message;
+                };
+
+                /**
+                 * Creates a plain object from a PickedFile message. Also converts values to other types if specified.
+                 * @function toObject
+                 * @memberof eyepiece.rpc.v1.PickedFile
+                 * @static
+                 * @param {eyepiece.rpc.v1.PickedFile} message PickedFile
+                 * @param {$protobuf.IConversionOptions} [options] Conversion options
+                 * @returns {Object.<string,*>} Plain object
+                 */
+                PickedFile.toObject = function toObject(message, options, q) {
+                    if (!options)
+                        options = {};
+                    if (q === undefined)
+                        q = 0;
+                    if (q > $util.recursionLimit)
+                        throw Error("max depth exceeded");
+                    let object = {};
+                    if (message.path != null && Object.hasOwnProperty.call(message, "path")) {
+                        object.path = message.path;
+                        if (options.oneofs)
+                            object._path = "path";
+                    }
+                    return object;
+                };
+
+                /**
+                 * Converts this PickedFile to JSON.
+                 * @function toJSON
+                 * @memberof eyepiece.rpc.v1.PickedFile
+                 * @instance
+                 * @returns {Object.<string,*>} JSON object
+                 */
+                PickedFile.prototype.toJSON = function toJSON() {
+                    return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
+                };
+
+                /**
+                 * Gets the default type url for PickedFile
+                 * @function getTypeUrl
+                 * @memberof eyepiece.rpc.v1.PickedFile
+                 * @static
+                 * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
+                 * @returns {string} The default type url
+                 */
+                PickedFile.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
+                    if (typeUrlPrefix === undefined) {
+                        typeUrlPrefix = "type.googleapis.com";
+                    }
+                    return typeUrlPrefix + "/eyepiece.rpc.v1.PickedFile";
+                };
+
+                return PickedFile;
             })();
 
             v1.Video = (function() {

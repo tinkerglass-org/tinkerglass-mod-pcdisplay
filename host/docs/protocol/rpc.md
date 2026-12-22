@@ -67,6 +67,7 @@ Every command gets exactly one reply carrying the request ID: `State` on success
 | `ForceIdr` | 16 | Request a keyframe. Fails without a session. | `State` |
 | `SetPreview` | 17 | Subscribe to or leave the encoded preview. | `State` |
 | `ListKmsOutputs` | 19 | List KMS output names (Linux). | `KmsOutputs` |
+| `PickVideoFile` | 21 | Show the system's file dialog on the PC. Answered when it closes; fails while another is open. | `PickedFile`, without a path when cancelled |
 
 Events pushed without a request:
 
@@ -197,7 +198,6 @@ untrusted users. `EYEP_DEV_ORIGIN` adds one localhost origin for the Vite dev se
 
 Plain HTTP endpoints sit beside the RPC. `/api/hello` (GET and its OPTIONS preflight) only names the
 program, its version and the UI address, readable cross-origin by the discovery origins of the
-[web UI](../web-ui.md#discovery-from-tinkerglass). `/api/pick-file` shows the system file dialog on the PC and
-returns the chosen path (one dialog at a time); `/api/quit` stops the stream and exits eyepiece-pc. Both need
+[web UI](../web-ui.md#discovery-from-tinkerglass). `/api/quit` stops the stream and exits eyepiece-pc. It needs
 the token in an `x-eyepiece-token` header (which a foreign site cannot send without a preflight that is never
-answered) and refuse cross-site requests.
+answered) and refuses cross-site requests.

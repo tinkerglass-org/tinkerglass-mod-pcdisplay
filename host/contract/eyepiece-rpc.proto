@@ -83,6 +83,7 @@ message Envelope {
     SetCommandLine set_command_line = 18;
     ListKmsOutputs list_kms_outputs = 19;
     SetGogglesSetting set_goggles_setting = 20;
+    PickVideoFile pick_video_file = 21;
     // PC -> RPC client: replies and unsolicited events.
     State state = 30;
     Error error = 31;
@@ -93,6 +94,7 @@ message Envelope {
     bool acknowledged = 36;
     KmsOutputs kms_outputs = 37;
     Goggles goggles = 38;
+    PickedFile picked_file = 39;
     // PC -> bridge, followed by bridge -> PC telemetry and acknowledgements.
     Video video = 50;
     Ping ping = 51;
@@ -175,6 +177,10 @@ message SetCommandLine {
 
 // Ask the Linux backend for available KMS output names.
 message ListKmsOutputs {}
+
+// Show the system's file dialog on the PC. The reply comes when it closes; a
+// second request meanwhile fails. Does not change any setting.
+message PickVideoFile {}
 
 // Current desired and running configuration. phase is idle, starting, running
 // or stopping. running_* reflects the active session, which can differ from
@@ -267,6 +273,11 @@ message Preview {
 // Reply to ListKmsOutputs; each item is a backend output identifier.
 message KmsOutputs {
   repeated string outputs = 1;
+}
+
+// Reply to PickVideoFile. No path: the dialog was cancelled.
+message PickedFile {
+  optional string path = 1;
 }
 
 // PC -> bridge, after an acknowledged Configure. pts_us is the PC monotonic
