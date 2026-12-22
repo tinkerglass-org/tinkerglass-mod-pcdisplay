@@ -18,54 +18,145 @@ jobs:
       id-token: write
       attestations: write
     uses: tinkerglass-org/tinkerglass/.github/workflows/mod-release.yml@c1dbcce76b0da09949b082e74dea5421ab94111a
-  companion:
-    needs: release
+
+  companion-web:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: host/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npx -y pnpm@10 install --frozen-lockfile && npx -y pnpm@10 build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: companion-web
+          path: host/web/build
+
+  companion-linux:
+    needs: [companion-web]
+    runs-on: ubuntu-latest
+    container: debian:testing
+    steps:
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates curl git build-essential pkg-config clang libclang-dev \
+            libavcodec-dev libavfilter-dev libavformat-dev libavutil-dev libdrm-dev \
+            libpipewire-0.3-dev libspa-0.2-dev
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: host -> host/target
+      - uses: actions/download-artifact@v4
+        with:
+          name: companion-web
+          path: host/web/build
+      - name: Build eyepiece-pc
+        run: cargo build --release --locked --manifest-path host/Cargo.toml --bin eyepiece-pc
+      - name: Package companion archive
+        run: |
+          mkdir -p pkg/web
+          cp host/target/release/eyepiece-pc pkg/
+          cp -r host/web/build/* pkg/web/
+          tar -czf eyepiece-pc-linux-x64.tar.gz -C pkg .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: companion-linux-x64
+          path: eyepiece-pc-linux-x64.tar.gz
+
+  companion-windows:
+    needs: [companion-web]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: host -> host/target
+      - uses: actions/download-artifact@v4
+        with:
+          name: companion-web
+          path: host/web/build
+      - name: Build eyepiece-pc
+        run: cargo build --release --locked --manifest-path host/Cargo.toml --bin eyepiece-pc
+      - name: Package companion archive
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force pkg/web | Out-Null
+          Copy-Item host/target/release/eyepiece-pc.exe pkg/
+          Copy-Item host/target/release/*.dll pkg/ -ErrorAction SilentlyContinue
+          Copy-Item -Recurse host/web/build/* pkg/web/
+          Compress-Archive -Path pkg\* -DestinationPath eyepiece-pc-win32-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: companion-win32-x64
+          path: eyepiece-pc-win32-x64.zip
+
+  companion-macos:
+    needs: [companion-web]
+    runs-on: macos-15
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "15.0"
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: host -> host/target
+      - name: Install FFmpeg and bindgen dependencies
+        run: brew install ffmpeg pkg-config llvm
+      - name: Configure libclang
+        run: echo "LIBCLANG_PATH=$(brew --prefix llvm)/lib" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          name: companion-web
+          path: host/web/build
+      - name: Build eyepiece-pc
+        run: cargo build --release --locked --manifest-path host/Cargo.toml --bin eyepiece-pc
+      - name: Package companion archive
+        run: |
+          mkdir -p pkg/web
+          cp host/target/release/eyepiece-pc pkg/
+          cp -r host/web/build/* pkg/web/
+          tar -czf eyepiece-pc-darwin-arm64.tar.gz -C pkg .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: companion-darwin-arm64
+          path: eyepiece-pc-darwin-arm64.tar.gz
+
+  companion-publish:
+    needs: [release, companion-linux, companion-windows, companion-macos]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
     permissions:
       contents: write
       id-token: write
       attestations: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            asset: eyepiece-pc-linux-x64.tar.gz
-          - os: windows-latest
-            asset: eyepiece-pc-win32-x64.zip
-          - os: macos-latest
-            asset: eyepiece-pc-darwin-arm64.tar.gz
-    runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/download-artifact@v4
         with:
-          node-version: 24
-      - name: Build companion web UI
-        working-directory: host/web
-        run: pnpm install --frozen-lockfile && pnpm build
-      - name: Build eyepiece-pc
-        run: cargo build --release --manifest-path host/Cargo.toml --bin eyepiece-pc
-      - name: Package companion archive
-        shell: bash
-        env:
-          ASSET: ${{ matrix.asset }}
-        run: |
-          mkdir -p pkg/web
-          cp -r host/web/build/* pkg/web/
-          if [ -f host/target/release/eyepiece-pc.exe ]; then
-            cp host/target/release/eyepiece-pc.exe pkg/
-            (cd pkg && 7z a -tzip "../$ASSET" .)
-          else
-            cp host/target/release/eyepiece-pc pkg/
-            tar -czf "$ASSET" -C pkg .
-          fi
-      - name: Attest companion archive
+          name: companion-linux-x64
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: companion-win32-x64
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: companion-darwin-arm64
+          path: dist
+      - name: Attest companion archives
         uses: actions/attest@v4
         with:
-          subject-path: ${{ matrix.asset }}
-      - name: Upload companion archive
+          subject-path: dist/eyepiece-pc-*
+      - name: Upload companion archives
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" "${{ matrix.asset }}" --clobber
+        run: gh release upload "$GITHUB_REF_NAME" dist/eyepiece-pc-* --clobber
