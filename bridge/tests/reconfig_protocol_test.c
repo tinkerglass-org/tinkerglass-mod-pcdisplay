@@ -97,6 +97,14 @@ static void reconnect(void) {
     close(fd);
 
     fd = connect_client(NULL, 0);
+    /* A complete header can also leave the bridge waiting for a partial body. */
+    configure(fd, "1", &panel, EP_CONFIGURE_READY);
+    test_write_all(fd, &length, sizeof length);
+    const uint8_t partial[] = { 0x0a, 0x03, '1' };
+    test_write_all(fd, partial, sizeof partial);
+    close(fd);
+
+    fd = connect_client(NULL, 0);
     video(fd, 101, panel.codec, 1);
     expect_end(fd);  /* must configure again */
     close(fd);
