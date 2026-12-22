@@ -10,7 +10,7 @@ permissions:
 jobs:
   build:
     if: github.ref_type != 'tag'
-    uses: tinkerglass-org/tinkerglass/.github/workflows/mod-build.yaml@49e5c06cebaeafddcf7a257342156a1e66f381e8
+    uses: tinkerglass-org/tinkerglass/.github/workflows/mod-build.yaml@eaca3cdd37f34132a803dfb873d4bb1f5f382c15
 
   # eyepiece-pc for the PC (`host` in mod.json), with its libraries: for a release, or by hand (workflow_dispatch) to try it
   web:
@@ -85,10 +85,10 @@ jobs:
           mv "$RUNNER_TEMP/ffmpeg" "$RUNNER_TEMP/ffmpeg-away"
           "$RUNNER_TEMP/try/usr/bin/eyepiece-pc" --source test --no-connect --encoder x264 --codec h264 --fps 30 --duration 1
           mv "$RUNNER_TEMP/ffmpeg-away" "$RUNNER_TEMP/ffmpeg"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
-          name: program-linux-x64
           path: host/eyepiece-pc-linux-x64.tar.gz
+          archive: false
 
   windows:
     needs: web
@@ -118,10 +118,10 @@ jobs:
           cp -r web/build pkg/web
           tar -czf eyepiece-pc-win32-x64.tar.gz -C pkg .
           pkg/eyepiece-pc.exe --version
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
-          name: program-win32-x64
           path: host/eyepiece-pc-win32-x64.tar.gz
+          archive: false
 
   macos:
     needs: web
@@ -152,10 +152,10 @@ jobs:
         run: |
           VERSION="${GITHUB_SHA::7}" INCLUDE_HOMEBREW_METADATA=1 bash packaging/macos/build-dmg.sh
           tar -czf eyepiece-pc-darwin-arm64.tar.gz -C dist/eyepiece-pc-*-macos-arm64 Eyepiece.app
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
-          name: program-darwin-arm64
           path: host/eyepiece-pc-darwin-arm64.tar.gz
+          archive: false
 
   release:
     if: github.event_name == 'push' && github.ref_type == 'tag'
@@ -164,6 +164,6 @@ jobs:
       contents: write
       id-token: write
       attestations: write
-    uses: tinkerglass-org/tinkerglass/.github/workflows/mod-release.yml@49e5c06cebaeafddcf7a257342156a1e66f381e8
+    uses: tinkerglass-org/tinkerglass/.github/workflows/mod-release.yml@eaca3cdd37f34132a803dfb873d4bb1f5f382c15
     with:
-      host-artifacts: program-*
+      host-artifacts: eyepiece-pc-*.tar.gz
