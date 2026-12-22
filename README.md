@@ -23,8 +23,9 @@ the PC has it on, and Back ends a bridge started from the menu. While the UI is
 shown, it gets every button except those two, and those too while its menu, a
 panel or a dialog is open.
 
-PC side: [eyepiece-pc](https://github.com/tinkerglass-org/eyepiece-pc) (desktop capture,
-encoding, opentrack output) or the PC Display panel of the tinkerglass web app.
+PC side: eyepiece-pc (desktop capture, encoding, opentrack output; source in [host](host)). The PC Display panel of the
+tinkerglass desktop app starts it and shows its controls; in a terminal it is `tg run pcdisplay [options]`. Both download it
+from this mod's release on first use. In a browser the panel can stream a screen by itself.
 
 Status: tested on firmware 01.00.1600 (menu launch, Back exit, hardware decode,
 head tracking).
@@ -146,4 +147,18 @@ x86-64 version for protocol tests on the PC:
 ```sh
 mods/pcdisplay/bridge/build.sh [OUTDIR]
 mods/pcdisplay/bridge/build.sh host [OUTDIR]
+```
+
+## The program for the PC
+
+`host/` is eyepiece-pc: the Rust program, and in `host/web` its controls, which its own web page and this mod's panel
+(`web/`) share. The panel runs `eyepiece-pc --rpc` and speaks its protocol over stdin and stdout, so no port is opened. To try
+it from a checkout, with a tinkerglass checkout beside it:
+
+```sh
+pnpm install --ignore-scripts                          # the packages of the panel
+(cd host/web && pnpm install && pnpm build) && (cd host && cargo build --release)
+mkdir -p out/pc/usr/bin && cp host/target/release/eyepiece-pc out/pc/usr/bin/ && cp -r host/web/build out/pc/usr/bin/web
+tar -czf out/eyepiece-pc-linux-x64.tar.gz -C out/pc .  # the name and layout mod.json gives for this system
+cd ../tinkerglass && pnpm tg dev host --dir=../tinkerglass-mod-pcdisplay --from=../tinkerglass-mod-pcdisplay/out
 ```

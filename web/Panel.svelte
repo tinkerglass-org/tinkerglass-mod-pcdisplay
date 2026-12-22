@@ -7,7 +7,43 @@
   import { describe, refusal, type AccelPref, type CodecPref, type Selection } from "./encoder.ts";
   import { PoseView } from "./posegfx.ts";
   import { H, W, measureRefresh, probeEncoders, startStream, type ActualEncoder, type StreamHandle, type StreamStats } from "./stream.ts";
+  import ControlRoom from "../host/web/src/lib/ControlRoom.svelte";
+  import { RpcClient } from "../host/web/src/lib/rpc.ts";
+  import { Engine } from "./engine.ts";
+  import { controlRoomStorage } from "./preferences.ts";
   let { client }: { client: PanelClient } = $props();
+
+  // eyepiece-pc, in the desktop app
+  let engine = $state.raw<{ socket: Engine; storage: Pick<Storage, "getItem" | "setItem"> } | null>(null);
+  let launching = $state(false);
+  let engineNote = $state("");
+  let closed = false;
+
+  async function startEngine() {
+    engineNote = ""; launching = true;
+    try {
+      const storage = await controlRoomStorage(client);
+      const socket = new Engine(await client.launchHost!(["--rpc"]));
+      if (closed) { void socket.stop(); return; }
+      engine = { socket, storage };
+      void socket.ended.then((why) => { engine = null; engineNote = why; });
+    } catch (e) {
+      engineNote = e instanceof Error ? e.message : String(e);
+    } finally {
+      launching = false;
+    }
+  }
+
+  /** The panel's frame may not use the clipboard API. */
+  async function copy(text: string) {
+    const area = document.createElement("textarea");
+    area.value = text;
+    document.body.append(area);
+    area.select();
+    const done = document.execCommand("copy");
+    area.remove();
+    if (!done) throw new Error("the browser refused");
+  }
 
   let handle: StreamHandle | null = $state(null);
   let starting = $state(false);
@@ -71,17 +107,27 @@
     }
   }
   const stop = () => handle?.stop("stopped");
-  onDestroy(() => { lifetime.abort(); void handle?.stop("page left"); });
+  onDestroy(() => { closed = true; lifetime.abort(); void handle?.stop("page left"); });
 
   // the capture delivers clearly less than asked for: say where the limit usually is
   const slowCapture = $derived(!!stats && stats.captureFps > 0 && stats.captureFps < fps * 0.9);
 </script>
 
+{#if engine}
+  {@const { socket, storage } = engine}
+  <div class="room">
+    <div><button onclick={() => void socket.stop()}>Close eyepiece-pc</button></div>
+    <ControlRoom createClient={(onEvent, onStatus) => new RpcClient(onEvent, onStatus, socket)} {storage} {copy} />
+  </div>
+{:else}
 <div class="stack tight">
-  {#if client.host}
-    <p class="small muted">The integrated <strong>eyepiece-pc</strong> desktop engine is available above for low-latency GPU encoding and opentrack head tracking. The browser streamer below stays available as a quick fallback.</p>
+  {#if client.launchHost}
+    <p class="small muted">eyepiece-pc streams this computer's screen with its own capture and hardware encoders, and gives the head tracking to opentrack.</p>
+    <div><button class="primary" onclick={startEngine} disabled={launching || starting || !!handle}>{launching ? "Starting…" : "Start eyepiece-pc"}</button></div>
+    {#if engineNote}<div class="small" role="alert">{engineNote}</div>{/if}
+    <p class="small muted">Or stream a screen or window from this page, without another program:</p>
   {:else}
-    <p class="small muted">A quick way to try it: streams a screen or window of this computer to the goggles. For daily use (lower latency, any GPU, opentrack output) use eyepiece-pc.</p>
+    <p class="small muted">A quick way to try it: streams a screen or window of this computer to the goggles. For daily use (lower latency, any GPU, opentrack output) use this panel in the tinkerglass desktop app, or <code>tg run pcdisplay</code>, which run eyepiece-pc.</p>
     <p class="small muted">eyepiece-pc's web UI is at <code>http://127.0.0.1:4174/</code> when it runs on this computer. Only one of the two can stream at a time.</p>
   {/if}
   {#if !capture && !handle}
@@ -141,8 +187,11 @@
   <canvas bind:this={canvas} width="160" height="120" class:hidden={!head || !handle} aria-label="Head pose"></canvas>
   {#if note}<div class="small muted">{note}</div>{/if}
 </div>
+{/if}
 
 <style>
+  .room { display: grid; gap: 12px; }
+  .room > :global(.eyepiece) { min-width: 0; padding: 0 16px 16px; border-radius: 12px; background: #0c1012; }
   .tight { gap: 8px; }
   label { display: inline-flex; gap: 6px; align-items: center; }
   .hidden { display: none; }
