@@ -1034,8 +1034,6 @@ pub struct WebOptions {
     pub start: bool,
     /// print log lines and errors to stderr and read the r/i/q keys from stdin
     pub terminal: bool,
-    /// loopback HTTP port override (--web-port); falls back to EYEPIECE_PORT, then 4174
-    pub web_port: Option<u16>,
 }
 
 /// Why [`run_web`] failed.

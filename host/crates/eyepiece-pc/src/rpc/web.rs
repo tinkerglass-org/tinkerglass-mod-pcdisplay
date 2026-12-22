@@ -106,10 +106,7 @@ fn web_dir() -> Result<PathBuf, String> {
         })
 }
 
-fn configured_port(override_port: Option<u16>) -> Result<u16, String> {
-    if let Some(port) = override_port {
-        return Ok(port);
-    }
+fn configured_port() -> Result<u16, String> {
     match std::env::var("EYEPIECE_PORT") {
         Ok(port) => port
             .parse::<u16>()
@@ -578,7 +575,7 @@ fn broadcast_event(
 }
 
 pub(super) fn run(startup: Startup, options: WebOptions) -> Result<(), WebError> {
-    let port = configured_port(options.web_port)?;
+    let port = configured_port()?;
     let url = format!("http://127.0.0.1:{port}/");
     let mut random = [0u8; 32];
     getrandom::fill(&mut random).map_err(|e| format!("generate RPC token: {e}"))?;

@@ -3,7 +3,7 @@
   // and every mod's settings. A change goes to the goggles at once; they check it against their
   // installed schema, and the new state comes back as a report (the goggles' own menu and the
   // tinkerglass web app change the same settings, and those show up here too).
-  import type { eyepiece } from "$lib/generated/eyepiece-rpc.js";
+  import type { eyepiece } from "../generated/eyepiece-rpc.js";
 
   type Goggles = eyepiece.rpc.v1.IGoggles;
   type Setting = eyepiece.rpc.v1.IGogglesSetting;

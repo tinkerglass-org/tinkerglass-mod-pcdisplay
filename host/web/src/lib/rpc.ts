@@ -83,8 +83,17 @@ export function metricValues(metrics: eyepiece.rpc.v1.IMetrics): Record<string, 
   return values;
 }
 
+/** What RpcClient uses of a WebSocket; tinkerglass's panel has one over the program's stdin and stdout (web/engine.ts). */
+export type RpcSocket = {
+  readonly readyState: number;
+  send(frame: Uint8Array<ArrayBuffer>): void;
+  close(code?: number, reason?: string): void;
+  addEventListener(type: "message", listener: (event: { data: unknown }) => void): void;
+  addEventListener(type: "close", listener: () => void): void;
+};
+
 export class RpcClient {
-  private socket?: WebSocket;
+  private socket?: RpcSocket;
   private sequence = 0;
   private closed = false;
   private connectController?: AbortController;
@@ -100,10 +109,17 @@ export class RpcClient {
   constructor(
     private readonly onEvent: (response: RpcResponse) => void,
     private readonly onStatus: (status: string) => void,
+    /** already open; without it, connect() opens a WebSocket to the page's server */
+    private readonly opened?: RpcSocket,
   ) {}
 
   async connect(): Promise<void> {
     if (this.closed) throw new Error("RPC client is closed");
+    if (this.opened) {
+      this.onStatus("connected");
+      this.listen(this.opened);
+      return;
+    }
     const controller = new AbortController();
     this.connectController = controller;
     try {
@@ -149,14 +165,19 @@ export class RpcClient {
         socket.close();
         throw new Error("RPC client is closed");
       }
-      socket.addEventListener("message", (event: MessageEvent<unknown>) => this.receive(event.data));
-      socket.addEventListener("close", () => {
-        this.onStatus("disconnected");
-        this.rejectPending(new Error("RPC connection closed"));
-      });
+      this.listen(socket);
     } finally {
       if (this.connectController === controller) this.connectController = undefined;
     }
+  }
+
+  private listen(socket: RpcSocket): void {
+    this.socket = socket;
+    socket.addEventListener("message", (event) => this.receive(event.data));
+    socket.addEventListener("close", () => {
+      this.onStatus("disconnected");
+      this.rejectPending(new Error("RPC connection closed"));
+    });
   }
 
   send(command: RpcCommand): Promise<RpcResponse> {

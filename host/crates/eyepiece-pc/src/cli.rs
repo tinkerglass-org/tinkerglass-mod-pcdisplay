@@ -251,14 +251,6 @@ pub struct Args {
     #[arg(long, hide = true, conflicts_with = "no_web")]
     #[serde(skip)]
     pub desktop: bool,
-    /// run embedded inside the tinkerglass desktop app (no tray, browser tab, autostart or stdin)
-    #[arg(long, conflicts_with = "no_web")]
-    #[serde(skip)]
-    pub embed: bool,
-    /// loopback HTTP port for the web UI (overrides EYEPIECE_PORT)
-    #[arg(long, value_parser = clap::value_parser!(u16).range(1..))]
-    #[serde(skip)]
-    pub web_port: Option<u16>,
 }
 
 /// Options that only make sense for one run (benchmarks, diagnostics): they select the
@@ -266,7 +258,7 @@ pub struct Args {
 const ONE_RUN_OPTIONS: &[&str] = &["list", "no_connect", "dump", "frames", "duration", "preview", "print_pose"];
 
 /// Options about the frontend itself, never saved as settings.
-pub(crate) const FRONTEND_OPTIONS: &[&str] = &["web", "no_web", "open_web", "tray", "desktop", "embed", "web_port"];
+pub(crate) const FRONTEND_OPTIONS: &[&str] = &["web", "no_web", "open_web", "tray", "desktop"];
 
 /// How the binary runs: with the web UI (the default) or as a plain command-line streamer.
 #[derive(Debug, PartialEq)]
@@ -281,15 +273,6 @@ fn mode(a: &Args, overrides: &std::collections::HashSet<String>, desktop: bool) 
     if a.no_web || one_run {
         return Mode::CommandLine;
     }
-    if a.embed {
-        return Mode::Web(crate::rpc::WebOptions {
-            tray: false,
-            open_browser: false,
-            start: false,
-            terminal: false,
-            web_port: a.web_port,
-        });
-    }
     Mode::Web(crate::rpc::WebOptions {
         tray: cfg!(feature = "tray") && (a.tray || desktop),
         // a double-click should show something: the web UI
@@ -298,7 +281,6 @@ fn mode(a: &Args, overrides: &std::collections::HashSet<String>, desktop: bool) 
         // resumes a stream that was running when it was last closed
         start: !desktop,
         terminal: !desktop,
-        web_port: a.web_port,
     })
 }
 
@@ -920,7 +902,7 @@ mod tests {
 
     #[test]
     fn the_web_ui_runs_by_default_and_one_run_options_select_the_command_line() {
-        let terminal = crate::rpc::WebOptions { open_browser: false, tray: false, start: true, terminal: true, web_port: None };
+        let terminal = crate::rpc::WebOptions { open_browser: false, tray: false, start: true, terminal: true };
         assert_eq!(mode_of(&[], false), Mode::Web(terminal.clone()));
         assert_eq!(mode_of(&["--source", "test", "--bitrate", "30M"], false), Mode::Web(terminal.clone()));
         assert_eq!(
@@ -934,15 +916,10 @@ mod tests {
         }
         assert!(matches!(mode_of(&["--web"], false), Mode::Web(_)));
         assert!(Args::try_parse_from(["eyepiece-pc", "--no-web", "--open-web"]).is_err());
-        assert_eq!(
-            mode_of(&["--embed", "--web-port", "5123"], false),
-            Mode::Web(crate::rpc::WebOptions { open_browser: false, tray: false, start: false, terminal: false, web_port: Some(5123) })
-        );
-        assert!(Args::try_parse_from(["eyepiece-pc", "--no-web", "--embed"]).is_err());
         // a desktop start: the browser opens, the stream only resumes, the tray icon
         assert_eq!(
             mode_of(&[], true),
-            Mode::Web(crate::rpc::WebOptions { open_browser: true, tray: cfg!(feature = "tray"), start: false, terminal: false, web_port: None })
+            Mode::Web(crate::rpc::WebOptions { open_browser: true, tray: cfg!(feature = "tray"), start: false, terminal: false })
         );
     }
 
