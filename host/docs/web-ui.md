@@ -1,11 +1,11 @@
 # Web UI
 
-`eyepiece-pc` serves a local browser interface (TypeScript and Svelte) for controlling the stream, with
+`pcdisplay` serves a local browser interface (TypeScript and Svelte) for controlling the stream, with
 live settings, statistics, the head pose and an encoded preview, whenever it runs (unless `--no-web`). It
 talks to the same engine as the command line through the [RPC protocol](protocol/rpc.md).
 
 ```sh
-target/release/eyepiece-pc --open-web    # opens http://127.0.0.1:4174/ in the browser
+target/release/pcdisplay --open-web    # opens http://127.0.0.1:4174/ in the browser
 ```
 
 `EYEPIECE_PORT` changes the loopback port. CLI options override and persist the corresponding saved
@@ -18,19 +18,19 @@ elsewhere. A development build without a built app falls back to the command-lin
 
 The tabs are **Overview**, **Statistics**, **Compare**, **Settings** and **Log**. Basic stream controls
 (start or stop, restart) and the capture, connection and video selectors stay above the tabs. **Quit** in the
-header asks for confirmation, then stops the stream and exits eyepiece-pc. With the
-*File* capture, **Browse…** opens the system's file dialog on the PC (eyepiece-pc shows it; the page only
+header asks for confirmation, then stops the stream and exits pcdisplay. With the
+*File* capture, **Browse…** opens the system's file dialog on the PC (pcdisplay shows it; the page only
 gets the path back) and the path field accepts a typed or pasted path. There is no keyframe button: the
 stream sends a keyframe every two seconds (`--gop`), on every connect and whenever the goggles or the
 preview need one, and `i` + Enter in the terminal still forces one.
 
 ## Discovery from tinkerglass
 
-`GET /api/hello` answers `{"app": "eyepiece-pc", "version": …, "url": …}` with a CORS header for
+`GET /api/hello` answers `{"app": "pcdisplay", "version": …, "url": …}` with a CORS header for
 tinkerglass's web app (`https://tinkerglass-org.github.io`, the `*.tinkerglass-prs.pages.dev` previews and any
 `http://localhost` / `http://127.0.0.1` origin of its development server); `EYEPIECE_DISCOVERY_ORIGINS` adds
 comma-separated origins. It carries no token and no settings, so tinkerglass's PC Display panel can show
-whether eyepiece-pc runs instead of a plain link. Browsers with Local Network Access (Chrome) ask the user
+whether pcdisplay runs instead of a plain link. Browsers with Local Network Access (Chrome) ask the user
 before a public site may reach `127.0.0.1`, so the panel should probe only after a click, or when that
 permission is already granted.
 
@@ -49,7 +49,7 @@ permission is already granted.
   can be undone for 20 seconds.
 - **Log** shows session and bridge log lines.
 
-Settings are owned and persisted by `eyepiece-pc`, not by the browser, and a stream that was running resumes
+Settings are owned and persisted by `pcdisplay`, not by the browser, and a stream that was running resumes
 when the server restarts. The browser stores only view preferences and comparison pins. New web
 configurations enable cursor capture and head tracking by default; saved values and CLI defaults are unchanged.
 The settings schema in each state carries the choices this machine supports and hides settings that do not
@@ -95,11 +95,11 @@ pnpm check
 pnpm test
 pnpm build
 cd ..
-cargo build --release -p eyepiece-pc
+cargo build --release -p pcdisplay
 ```
 
 For Vite development, start the server from the repository root with
-`EYEP_DEV_ORIGIN=http://127.0.0.1:5173 target/release/eyepiece-pc --web`, then run `pnpm dev` in `web`; the
+`EYEP_DEV_ORIGIN=http://127.0.0.1:5173 target/release/pcdisplay --web`, then run `pnpm dev` in `web`; the
 dev server proxies `/api` and WebSocket requests to port 4174.
 
 Browser workflow, layout and accessibility tests use Chromium and a mock RPC worker, and do not touch a

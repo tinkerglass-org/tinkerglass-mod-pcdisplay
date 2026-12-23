@@ -5,7 +5,7 @@
   "name": "PC Display",
   "version": "0.7.0",
   "summary": "Use the goggles as a PC monitor over USB, with head tracking.",
-  "description": "Shows an H.264/HEVC stream from the PC on the goggles' video plane with hardware decoding, and sends the head orientation back. Start it from More → tinkerglass → Mods → PC Display with OK on the page's first row, then connect from the web app or eyepiece-pc.",
+  "description": "Shows an H.264/HEVC stream from the PC on the goggles' video plane with hardware decoding, and sends the head orientation back. Start it from More → tinkerglass → Mods → PC Display with OK on the page's first row, then connect from the tinkerglass app.",
   "images": [
     "docs/screenshots/waiting.png",
     "docs/screenshots/settings.png"
@@ -20,8 +20,8 @@
     "source": "https://github.com/tinkerglass-org/tinkerglass-mod-pcdisplay",
     "companions": [
       {
-        "label": "eyepiece-pc (PC app)",
-        "url": "https://github.com/tinkerglass-org/eyepiece-pc/releases"
+        "label": "tinkerglass app",
+        "url": "https://github.com/tinkerglass-org/tinkerglass/releases"
       }
     ],
     "issues": "https://github.com/tinkerglass-org/tinkerglass-mod-pcdisplay/issues"
@@ -106,16 +106,16 @@
   },
   "host": {
     "linux-x64": {
-      "file": "eyepiece-pc-linux-x64.tar.gz",
-      "run": "usr/bin/eyepiece-pc"
+      "file": "pcdisplay-linux-x64.tar.gz",
+      "run": "usr/bin/pcdisplay"
     },
     "win32-x64": {
-      "file": "eyepiece-pc-win32-x64.tar.gz",
-      "run": "eyepiece-pc.exe"
+      "file": "pcdisplay-win32-x64.tar.gz",
+      "run": "pcdisplay.exe"
     },
     "darwin-arm64": {
-      "file": "eyepiece-pc-darwin-arm64.tar.gz",
-      "run": "Eyepiece.app/Contents/MacOS/eyepiece-pc"
+      "file": "pcdisplay-darwin-arm64.tar.gz",
+      "run": "PCDisplay.app/Contents/MacOS/pcdisplay"
     }
   }
 }

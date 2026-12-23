@@ -18,7 +18,7 @@ impl Preview {
         let mut child = Command::new("ffplay")
             .args(["-hide_banner", "-loglevel", "error", "-fflags", "nobuffer", "-flags", "low_delay", "-framedrop"])
             .args(["-probesize", "32", "-analyzeduration", "0", "-sync", "ext"])
-            .args(["-window_title", "eyepiece-pc preview (what the goggles get)"])
+            .args(["-window_title", "PC Display preview (what the goggles get)"])
             .args(["-left", &pos.0.to_string(), "-top", &pos.1.to_string(), "-x", "1920", "-y", "1080"])
             .args(["-framerate", &fps.to_string()])
             .args(["-f", if codec == Codec::Hevc { "hevc" } else { "h264" }, "-i", "-"])

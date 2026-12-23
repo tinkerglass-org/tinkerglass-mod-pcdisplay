@@ -4,13 +4,13 @@
 #
 #   1. monado-service with its `remote` driver (head pose over TCP 4242) and the compositor
 #      in an X11 window;
-#   2. eyepiece-xr: goggles pose (eyepiece-pc's opentrack UDP output) → Monado;
+#   2. eyepiece-xr: goggles pose (pcdisplay's opentrack UDP output) → Monado;
 #   3. a watcher that resizes Monado's window to 2560x720 (left | right eye) at X,Y as soon
 #      as an OpenXR app starts (Monado creates the window with the first session).
 #
 # Then, in another terminal:
-#   eyepiece-pc --stereo --source x11 --region 2560x720+X+Y --head-tracking --opentrack 127.0.0.1:4243   (X11 session)
-#   eyepiece-pc --stereo --source pipewire --head-tracking --opentrack 127.0.0.1:4243        (Wayland: pick the
+#   pcdisplay --stereo --source x11 --region 2560x720+X+Y --head-tracking --opentrack 127.0.0.1:4243   (X11 session)
+#   pcdisplay --stereo --source pipewire --head-tracking --opentrack 127.0.0.1:4243        (Wayland: pick the
 #       "Monado" window in the portal dialog; root-window X11 capture is black under Xwayland)
 # and start an OpenXR app (e.g. `hello_xr -g Vulkan2`).
 #
@@ -56,7 +56,7 @@ while :; do
         xdotool windowsize "$W" 2560 720 windowmove "$W" "$X" "$Y"
         sleep 1
         G=$(xwininfo -id "$W" | awk '/Width:/{w=$2} /Height:/{h=$2} /Absolute upper-left X:/{x=$4} /Absolute upper-left Y:/{y=$4} END{print w"x"h"+"x"+"y}')
-        echo "eyepiece-vr: Monado window $W is now $G → eyepiece-pc --stereo --source x11 --region $G"
+        echo "eyepiece-vr: Monado window $W is now $G → pcdisplay --stereo --source x11 --region $G"
         done_w=$W
     fi
     sleep 1

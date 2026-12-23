@@ -119,7 +119,7 @@ pub(super) fn spawn(
                                 message: format!("preview: {message}"),
                             })),
                         });
-                        eprintln!("[eyepiece-pc] preview: {message}");
+                        eprintln!("[pcdisplay] preview: {message}");
                         break;
                     }
                 };

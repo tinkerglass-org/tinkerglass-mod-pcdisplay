@@ -401,7 +401,7 @@ impl Encoder {
             let unused = d.keys();
             if !unused.is_empty() {
                 eprintln!(
-                    "[eyepiece-pc] {name}: options not recognised: {}",
+                    "[pcdisplay] {name}: options not recognised: {}",
                     unused.join(", ")
                 );
             }

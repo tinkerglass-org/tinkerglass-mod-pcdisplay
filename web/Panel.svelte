@@ -13,7 +13,7 @@
   import { controlRoomStorage } from "./preferences.ts";
   let { client }: { client: PanelClient } = $props();
 
-  // eyepiece-pc, in the desktop app
+  // pcdisplay, in the desktop app
   let engine = $state.raw<{ socket: Engine; storage: Pick<Storage, "getItem" | "setItem"> } | null>(null);
   let launching = $state(false);
   let engineNote = $state("");
@@ -116,29 +116,29 @@
 {#if engine}
   {@const { socket, storage } = engine}
   <div class="room">
-    <div><button onclick={() => void socket.stop()}>Close eyepiece-pc</button></div>
+    <div><button onclick={() => void socket.stop()}>Close pcdisplay</button></div>
     <ControlRoom createClient={(onEvent, onStatus) => new RpcClient(onEvent, onStatus, socket)} {storage} {copy} />
   </div>
 {:else}
 <div class="stack tight">
   {#if client.launchHost}
-    <p class="small muted">eyepiece-pc streams this computer's screen with its own capture and hardware encoders, and gives the head tracking to opentrack.</p>
-    <div><button class="primary" onclick={startEngine} disabled={launching || starting || !!handle}>{launching ? "Starting…" : "Start eyepiece-pc"}</button></div>
+    <p class="small muted">pcdisplay streams this computer's screen with its own capture and hardware encoders, and gives the head tracking to opentrack.</p>
+    <div><button class="primary" onclick={startEngine} disabled={launching || starting || !!handle}>{launching ? "Starting…" : "Start pcdisplay"}</button></div>
     {#if engineNote}<div class="small" role="alert">{engineNote}</div>{/if}
     <p class="small muted">Or stream a screen or window from this page, without another program:</p>
   {:else}
-    <p class="small muted">A quick way to try it: streams a screen or window of this computer to the goggles. For daily use (lower latency, any GPU, opentrack output) use this panel in the tinkerglass desktop app, or <code>tg run pcdisplay</code>, which run eyepiece-pc.</p>
-    <p class="small muted">eyepiece-pc's web UI is at <code>http://127.0.0.1:4174/</code> when it runs on this computer. Only one of the two can stream at a time.</p>
+    <p class="small muted">A quick way to try it: streams a screen or window of this computer to the goggles. For daily use (lower latency, any GPU, opentrack output) use this panel in the tinkerglass desktop app, or <code>tg run pcdisplay</code>, which run pcdisplay.</p>
+    <p class="small muted">pcdisplay's web UI is at <code>http://127.0.0.1:4174/</code> when it runs on this computer. Only one of the two can stream at a time.</p>
   {/if}
   {#if !capture && !handle}
     <div class="note warn small">
       <strong>Streaming needs a computer.</strong>
-      <span>This browser can't share a screen with a web page (phones can't). Open this page on a computer, or use eyepiece-pc.</span>
+      <span>This browser can't share a screen with a web page (phones can't). Open this page on a computer, or use pcdisplay.</span>
     </div>
   {:else if !webcodecs && !handle}
     <div class="note warn small">
       <strong>This browser has no WebCodecs video encoder.</strong>
-      <span>Use Chrome or Edge, or eyepiece-pc.</span>
+      <span>Use Chrome or Edge, or pcdisplay.</span>
     </div>
   {:else if !handle}
     <div class="row small">

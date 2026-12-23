@@ -3,16 +3,16 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleDevelopmentRegion</key><string>en</string>
-    <key>CFBundleExecutable</key><string>eyepiece-pc</string>
+    <key>CFBundleExecutable</key><string>pcdisplay</string>
     <key>LSUIElement</key><true/>
-    <key>CFBundleIdentifier</key><string>org.zuim.eyepiece-pc</string>
+    <key>CFBundleIdentifier</key><string>org.tinkerglass.pcdisplay</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-    <key>CFBundleName</key><string>Eyepiece</string>
+    <key>CFBundleName</key><string>PC Display</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>0.3.0</string>
     <key>CFBundleVersion</key><string>1</string>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>NSHighResolutionCapable</key><true/>
-    <key>NSScreenCaptureUsageDescription</key><string>Eyepiece captures your display to stream it to your goggles.</string>
+    <key>NSScreenCaptureUsageDescription</key><string>PC Display captures your display to stream it to your goggles.</string>
 </dict>
 </plist>

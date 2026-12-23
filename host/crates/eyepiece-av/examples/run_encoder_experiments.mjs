@@ -66,7 +66,7 @@ if (process.env.BENCH_SESSION === '1') {
             const args = ['--source', 'screencapturekit', '--no-connect', '--encoder', encoder,
                 '--fps', process.env.BENCH_FPS ?? '120', '--duration', String(duration), '--stats-interval', '2'];
             if (process.env.VT_DISPLAY_ID) args.push('--display-id', process.env.VT_DISPLAY_ID);
-            const child = spawn('/usr/bin/time', ['-l', 'target/release/eyepiece-pc', ...args], { env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
+            const child = spawn('/usr/bin/time', ['-l', 'target/release/pcdisplay', ...args], { env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
             child.stdout.on('data', data => { stdout += data; });
             child.stderr.on('data', data => { stderr += data; });
             const code = await new Promise(resolve => child.on('close', resolve));

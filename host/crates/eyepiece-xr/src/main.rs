@@ -2,12 +2,12 @@
 //!
 //! Monado ships a `remote` driver: monado-service listens on TCP 4242 and takes
 //! `struct r_remote_data` packets (head pose, per-view FOV/pose, two controllers) from a
-//! client. eyepiece-xr is that client. It reads the pose that eyepiece-pc already sends
+//! client. eyepiece-xr is that client. It reads the pose that pcdisplay already sends
 //! to opentrack (UDP, 6 little-endian f64: x, y, z [cm], yaw, pitch, roll [deg]) and
 //! forwards it, together with the goggles' optics (FOV, IPD), to Monado.
 //!
 //! Nothing here links against Monado or OpenXR: Monado is only started when VR is used
-//! (`P_OVERRIDE_ACTIVE_CONFIG=remote monado-service`), eyepiece-pc stays unchanged.
+//! (`P_OVERRIDE_ACTIVE_CONFIG=remote monado-service`), pcdisplay stays unchanged.
 //!
 //! Wire layout follows Monado 25.0 `src/xrt/drivers/remote/r_interface.h` (BSL-1.0);
 //! the packet is 376 bytes, header "mndrmt3\0". The hub sends two packets (reset, latest)
@@ -44,9 +44,9 @@ fn usage() -> ! {
         "usage: eyepiece-xr [--monado HOST:PORT] [--listen ADDR:PORT] [--fov-diag DEG | --fov HxV]\n\
          \x20                  [--ipd MM] [--height M] [--test] [-v]\n\
          \n\
-         Forwards eyepiece-pc's opentrack pose (UDP) to Monado's remote driver.\n\
+         Forwards pcdisplay's opentrack pose (UDP) to Monado's remote driver.\n\
          \x20 --monado   monado-service remote driver (default 127.0.0.1:4242, TCP)\n\
-         \x20 --listen   UDP pose input (default 127.0.0.1:4243; run eyepiece-pc --opentrack 127.0.0.1:4243)\n\
+         \x20 --listen   UDP pose input (default 127.0.0.1:4243; run pcdisplay --opentrack 127.0.0.1:4243)\n\
          \x20 --fov-diag diagonal FOV of one eye, 16:9 (default 44 = DJI Goggles 3 spec)\n\
          \x20 --fov      horizontal x vertical FOV in degrees, e.g. 38.8x22.4 (overrides --fov-diag)\n\
          \x20 --ipd      eye distance in mm (default 63)\n\

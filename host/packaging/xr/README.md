@@ -1,13 +1,13 @@
 # Eyepiece VR (Linux, Monado) — experimental
 
-Uses the goggles' stereo mode (`eyepiece-pc --stereo`: one 2560×720 side-by-side stream,
+Uses the goggles' stereo mode (`pcdisplay --stereo`: one 2560×720 side-by-side stream,
 1280×720 per eye) as an OpenXR headset through [Monado](https://monado.freedesktop.org/).
-Nothing here is linked into `eyepiece-pc`; Monado only runs while you use VR.
+Nothing here is linked into `pcdisplay`; Monado only runs while you use VR.
 
 ```
 OpenXR app ─► monado-service (remote driver, X11 window 2560×720 = left | right eye)
                  ▲ head pose (TCP 4242)                 │ window capture
-             eyepiece-xr ◄── opentrack UDP 4243 ── eyepiece-pc --stereo ──► goggles
+             eyepiece-xr ◄── opentrack UDP 4243 ── pcdisplay --stereo ──► goggles
 ```
 
 ## Install
@@ -23,9 +23,9 @@ cargo build --release -p eyepiece-xr
 packaging/xr/eyepiece-vr.sh            # monado-service + eyepiece-xr + window placement; Ctrl+C stops all
 hello_xr -g Vulkan2                    # or any OpenXR app; Monado opens its window now
 # X11 session:
-eyepiece-pc --stereo --source x11 --region 2560x720+X+Y --head-tracking --opentrack 127.0.0.1:4243
+pcdisplay --stereo --source x11 --region 2560x720+X+Y --head-tracking --opentrack 127.0.0.1:4243
 # Wayland session (root-window capture of Xwayland is black): pick the "Monado" window
-eyepiece-pc --stereo --source pipewire --head-tracking --opentrack 127.0.0.1:4243
+pcdisplay --stereo --source pipewire --head-tracking --opentrack 127.0.0.1:4243
 ```
 
 `eyepiece-vr.sh` prints the window geometry once an app has started. Options for the pose

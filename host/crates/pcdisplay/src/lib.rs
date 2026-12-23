@@ -1,4 +1,4 @@
-//! Eyepiece PC streaming library: everything the `eyepiece-pc` CLI and browser UI
+//! PC Display's streaming library: everything the `pcdisplay` CLI and browser UI
 //! need. Build a [`session::Config`] (or a [`cli::Args`] and [`cli::prepare`] it), call
 //! [`session::run`] on a thread, steer it with [`session::Control`], receive log lines,
 //! [`eyepiece_link::stats::Snapshot`]s, the link and the encoded stream via [`session::Events`].

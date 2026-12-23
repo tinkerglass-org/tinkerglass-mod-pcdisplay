@@ -1,12 +1,12 @@
 # Bridge protocol (PC ↔ goggles)
 
-The bridge protocol connects `eyepiece-pc` to the bridge on the goggles (`pcdisplay_bridge` of tinkerglass's PC Display mod; the natartos-era `eyepiece_bridge` speaks the same protocol). It
+The bridge protocol connects `pcdisplay` to the bridge on the goggles (`pcdisplay_bridge` of tinkerglass's PC Display mod; the natartos-era `eyepiece_bridge` speaks the same protocol). It
 carries encoded video to the goggles and head pose, timing and display
 feedback back. This page is the behavioural specification;
 [`contract/eyepiece-rpc.proto`](../../contract/eyepiece-rpc.proto) is the canonical
 schema and is compiled into both ends (prost on the PC, nanopb on the bridge).
 
-The same schema also carries the [RPC protocol](rpc.md) between `eyepiece-pc` and
+The same schema also carries the [RPC protocol](rpc.md) between `pcdisplay` and
 the web UI. Both protocols share the `Envelope` message and its tag space, but
 they never mix on one connection.
 
@@ -145,7 +145,7 @@ configured state.
 
 ```mermaid
 sequenceDiagram
-    participant PC as eyepiece-pc
+    participant PC as pcdisplay
     participant B as bridge
     B->>PC: Info (version, panel, capabilities)
     PC->>B: GuiAlpha(id 1)  [GUI opacity other than 0 only]
@@ -248,7 +248,7 @@ Opacity values are **not** affected by `Configure`; see [Opacity](#opacity).
 
 ### The PC side
 
-`eyepiece-pc` builds one `StreamConfig` for the session and sends it at connect and on
+`pcdisplay` builds one `StreamConfig` for the session and sends it at connect and on
 every live pane change. It currently always configures a pane (the whole panel, opaque, by
 default); the no-pane and stereo forms are part of the protocol for other clients. A reconnect starts a new
 connection and sends it again. A live change makes the encoder and the bridge switch together:

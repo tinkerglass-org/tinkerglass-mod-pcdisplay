@@ -1,4 +1,4 @@
-//! The goggles over tinkerglass' control link, kept open while eyepiece-pc runs: the tinkerglass
+//! The goggles over tinkerglass' control link, kept open while pcdisplay runs: the tinkerglass
 //! status, the running apps and every mod's settings, for the browser UI, which can change a
 //! setting. The connection is the process's shared one ([`eyepiece_link::control::shared`]), so
 //! the PC Display session's stream runs on it too.

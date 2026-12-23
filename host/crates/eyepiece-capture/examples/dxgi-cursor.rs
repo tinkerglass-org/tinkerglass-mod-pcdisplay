@@ -1,5 +1,5 @@
 //! Diagnostic: does DXGI Desktop Duplication on this machine put the mouse pointer into the
-//! captured image (a software cursor), and does eyepiece-pc draw it? Move the mouse while it runs.
+//! captured image (a software cursor), and does pcdisplay draw it? Move the mouse while it runs.
 //!
 //!     cargo run -p eyepiece-capture --example dxgi-cursor -- [auto|on|off] [seconds] [output]
 

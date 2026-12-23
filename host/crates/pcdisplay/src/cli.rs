@@ -1,5 +1,5 @@
-//! eyepiece-pc command line: the options, and how they become a [`Config`] (the USB connection
-//! included). The `eyepiece-pc` binary is [`main`]; other frontends (the GUI) build an [`Args`]
+//! pcdisplay command line: the options, and how they become a [`Config`] (the USB connection
+//! included). The `pcdisplay` binary is [`main`]; other frontends (the GUI) build an [`Args`]
 //! and use [`prepare`] + [`run_prepared`], so every frontend takes the same code path.
 
 use crate::session::{self, Config, Control, Events, PaneConfig, SourceKind};
@@ -18,20 +18,20 @@ use std::time::Duration;
 #[derive(serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 #[command(
-    name = "eyepiece-pc",
+    name = "pcdisplay",
     version,
-    about = "Stream the PC screen to DJI Goggles 3 over USB (Eyepiece PC side)",
+    about = "Stream the PC screen to DJI Goggles 3 over USB (tinkerglass's PC Display)",
     max_term_width = 100,
     after_help = "The web UI (http://127.0.0.1:4174/) runs alongside and owns the settings: options \
 given here are saved, and the next start uses them. --no-web streams with only the given options \
 and saves nothing.\n\n\
 Keys (stdin, each + Enter): r recenter, i keyframe, q quit.\n\n\
 Examples:\n  \
-eyepiece-pc               # stream, web UI alongside\n  \
-eyepiece-pc --open-web    # ... and open it in the browser\n  \
-eyepiece-pc --no-web --encoder nvenc --bitrate 30M\n  \
-eyepiece-pc --no-launch   # use the bridge of the goggles\n  \
-eyepiece-pc --list        # outputs / planes"
+pcdisplay               # stream, web UI alongside\n  \
+pcdisplay --open-web    # ... and open it in the browser\n  \
+pcdisplay --no-web --encoder nvenc --bitrate 30M\n  \
+pcdisplay --no-launch   # use the bridge of the goggles\n  \
+pcdisplay --list        # outputs / planes"
 )]
 pub struct Args {
     // ---- connection (USB: the goggles in tinkerglass USB mode) ----
@@ -277,7 +277,7 @@ fn mode(a: &Args, overrides: &std::collections::HashSet<String>, desktop: bool) 
         tray: cfg!(feature = "tray") && (a.tray || desktop),
         // a double-click should show something: the web UI
         open_browser: a.open_web || desktop,
-        // from a terminal `eyepiece-pc` streams at once, as it always did; a desktop start only
+        // from a terminal `pcdisplay` streams at once, as it always did; a desktop start only
         // resumes a stream that was running when it was last closed
         start: !desktop,
         terminal: !desktop,
@@ -418,7 +418,7 @@ fn parse_region(s: &str) -> Result<(u32, u32, i32, i32), String> {
 }
 
 fn log_fn() -> LogFn {
-    Arc::new(|s: String| eprintln!("[eyepiece-pc] {s}"))
+    Arc::new(|s: String| eprintln!("[pcdisplay] {s}"))
 }
 
 fn ffmpeg_level(s: &str) -> Result<i32, String> {
@@ -484,11 +484,11 @@ pub(crate) fn build_source(a: &Args) -> Result<SourceKind, String> {
     })
 }
 
-/// The `eyepiece-pc` binary.
+/// The `pcdisplay` binary.
 pub fn main() {
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--rpc")) {
         if let Err(e) = crate::rpc::run() {
-            eprintln!("[eyepiece-pc] RPC error: {e}");
+            eprintln!("[pcdisplay] RPC error: {e}");
             std::process::exit(1);
         }
         return;
@@ -498,7 +498,7 @@ pub fn main() {
     let a = Args::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
     let desktop = a.desktop || crate::desktop::started_from_desktop();
     if a.tray && !cfg!(feature = "tray") {
-        eprintln!("[eyepiece-pc] this build has no tray icon (feature tray)");
+        eprintln!("[pcdisplay] this build has no tray icon (feature tray)");
         std::process::exit(2);
     }
     if let Mode::Web(options) = mode(&a, &overrides, desktop) {
@@ -507,13 +507,13 @@ pub fn main() {
             // a development build without `pnpm build`: stream without the web UI (but never
             // from a double-click, where nobody would see it)
             Err(crate::rpc::WebError::NotBuilt(e)) if !desktop && !a.open_web && !a.tray => {
-                eprintln!("[eyepiece-pc] {e}; running without the web UI (--no-web)");
+                eprintln!("[pcdisplay] {e}; running without the web UI (--no-web)");
             }
             Err(e) => {
                 if desktop {
                     crate::desktop::error_box(&e.to_string());
                 }
-                eprintln!("[eyepiece-pc] {e}");
+                eprintln!("[pcdisplay] {e}");
                 std::process::exit(1);
             }
         }
@@ -614,9 +614,9 @@ fn explicit_options(matches: &ArgMatches) -> std::collections::HashSet<String> {
 pub const DEFAULT_CODEC: &str = if cfg!(target_os = "macos") { "hevc" } else { "h264" };
 
 impl Default for Args {
-    /// The CLI defaults (`eyepiece-pc` without options).
+    /// The CLI defaults (`pcdisplay` without options).
     fn default() -> Args {
-        Args::parse_from(["eyepiece-pc"])
+        Args::parse_from(["pcdisplay"])
     }
 }
 
@@ -709,7 +709,7 @@ pub fn prepare(a: &Args, log: &LogFn) -> Result<Option<Prepared>, String> {
         link,
         reconnect: a.reconnect,
         // a bridge this session launched (-1) exits with it anyway (its stream ends); Quit says so first,
-        // also when the stream's end does not reach the goggles (a killed eyepiece-pc: their 5 s silence timeout).
+        // also when the stream's end does not reach the goggles (a killed pcdisplay: their 5 s silence timeout).
         // A bridge started from the goggles' menu (--no-launch) stays for the next client.
         stop_bridge: a.stop_bridge || (!a.no_launch && !a.no_connect),
         dump: a.dump.clone(),
@@ -811,17 +811,17 @@ mod tests {
     fn usb_is_the_only_normal_connection_and_launches_the_bridge() {
         let (_, t) = pick_connection(&Args::default()).unwrap();
         assert!(matches!(t, LinkTransport::Usb { serial: None, launch: Some(ref a) } if a == &["-1"]));
-        let args = Args::try_parse_from(["eyepiece-pc", "--serial", "S", "--bridge-args=-H -F 4"]).unwrap();
+        let args = Args::try_parse_from(["pcdisplay", "--serial", "S", "--bridge-args=-H -F 4"]).unwrap();
         let (_, t) = pick_connection(&args).unwrap();
         assert!(matches!(t, LinkTransport::Usb { serial: Some(ref s), launch: Some(ref a) }
             if s == "S" && a == &["-1", "-H", "-F", "4"]));
         // --no-launch (and the old name) uses the running bridge
         for flag in ["--no-launch", "--no-deploy"] {
-            let (_, t) = pick_connection(&Args::try_parse_from(["eyepiece-pc", flag]).unwrap()).unwrap();
+            let (_, t) = pick_connection(&Args::try_parse_from(["pcdisplay", flag]).unwrap()).unwrap();
             assert!(matches!(t, LinkTransport::Usb { launch: None, .. }));
         }
         // TCP only for a test bridge, by HOST:PORT
-        let (addr, t) = pick_connection(&Args::try_parse_from(["eyepiece-pc", "--host", "127.0.0.1:4242"]).unwrap()).unwrap();
+        let (addr, t) = pick_connection(&Args::try_parse_from(["pcdisplay", "--host", "127.0.0.1:4242"]).unwrap()).unwrap();
         assert!(matches!(t, LinkTransport::Tcp));
         assert_eq!(addr, "127.0.0.1:4242");
         for bad in ["127.0.0.1", ":1", "h:x"] {
@@ -829,7 +829,7 @@ mod tests {
         }
         // the ADB options are gone
         for removed in ["--adb=adb", "--transport=adb", "--no-forward", "--port=42420"] {
-            assert!(Args::try_parse_from(["eyepiece-pc", removed]).is_err(), "{removed}");
+            assert!(Args::try_parse_from(["pcdisplay", removed]).is_err(), "{removed}");
         }
     }
 
@@ -880,7 +880,7 @@ mod tests {
     #[test]
     fn web_flag_parses_with_regular_options() {
         let matches = Args::command()
-            .try_get_matches_from(["eyepiece-pc", "--source", "test", "--no-connect", "--web"])
+            .try_get_matches_from(["pcdisplay", "--source", "test", "--no-connect", "--web"])
             .unwrap();
         let overrides = explicit_options(&matches);
         let args = Args::from_arg_matches(&matches).unwrap();
@@ -895,7 +895,7 @@ mod tests {
 
     fn mode_of(argv: &[&str], desktop: bool) -> Mode {
         let matches = Args::command()
-            .try_get_matches_from(std::iter::once("eyepiece-pc").chain(argv.iter().copied()))
+            .try_get_matches_from(std::iter::once("pcdisplay").chain(argv.iter().copied()))
             .unwrap();
         mode(&Args::from_arg_matches(&matches).unwrap(), &explicit_options(&matches), desktop)
     }
@@ -915,7 +915,7 @@ mod tests {
             assert_eq!(mode_of(one_run, false), Mode::CommandLine, "{one_run:?}");
         }
         assert!(matches!(mode_of(&["--web"], false), Mode::Web(_)));
-        assert!(Args::try_parse_from(["eyepiece-pc", "--no-web", "--open-web"]).is_err());
+        assert!(Args::try_parse_from(["pcdisplay", "--no-web", "--open-web"]).is_err());
         // a desktop start: the browser opens, the stream only resumes, the tray icon
         assert_eq!(
             mode_of(&[], true),
@@ -933,7 +933,7 @@ mod tests {
     #[test]
     fn pane_options_validate_geometry_and_key() {
         let args = Args::try_parse_from([
-            "eyepiece-pc", "--pane", "640x480+100+50", "--color-key", "00ff00",
+            "pcdisplay", "--pane", "640x480+100+50", "--color-key", "00ff00",
             "--pane-alpha", "source",
         ]).unwrap();
         let pane = pane_config(&args).unwrap().unwrap();
@@ -959,7 +959,7 @@ mod tests {
             vec!["--color-key", "00ff00"],
             vec!["--alpha", "source", "--color-key", "00ff00"],
         ] {
-            let args = Args::try_parse_from(std::iter::once("eyepiece-pc").chain(options)).unwrap();
+            let args = Args::try_parse_from(std::iter::once("pcdisplay").chain(options)).unwrap();
             let config = pane_config(&args).unwrap().unwrap();
             assert_eq!((config.pane.x, config.pane.y, config.pane.width, config.pane.height), (0, 0, 1920, 1080));
             assert_eq!(config.pane.encoded_size(), Ok((3840, 1080)));

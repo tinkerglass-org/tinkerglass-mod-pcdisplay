@@ -2,13 +2,13 @@
 
 Head tracking is **off by default**: the goggles' IMU stream only runs while a PC asks for it.
 `--head-tracking` turns it on (`--no-video` and `--print-pose` imply it); the bridge stops it
-again when the PC disconnects. `eyepiece-pc` then sends the goggles' yaw/pitch/roll (degrees;
+again when the PC disconnects. `pcdisplay` then sends the goggles' yaw/pitch/roll (degrees;
 +yaw right, +pitch up, +roll right ear down) to opentrack's **"UDP over network"** input on
 `127.0.0.1:4242` (`--opentrack HOST:PORT`, `--opentrack ''` = off). The pose is sent as six little-endian
 doubles (x, y, z, yaw, pitch, roll) with x, y and z zero.
 
 In opentrack: *Input* = "UDP over network", port 4242. Set a centre key in opentrack, and use
-`r` in eyepiece-pc to recenter the goggles' yaw. Then pick the output for your game:
+`r` in pcdisplay to recenter the goggles' yaw. Then pick the output for your game:
 
 - **Windows**: *Output* = **"freetrack 2.0 enhanced"**. It serves both the FreeTrack and the
   TrackIR (NPClient) interface, which most games with head-tracking support use.
@@ -20,13 +20,13 @@ In opentrack: *Input* = "UDP over network", port 4242. Set a centre key in opent
 
 ## OpenXR through Monado (Linux, experimental)
 
-`eyepiece-xr` (`crates/eyepiece-xr`) forwards the pose that eyepiece-pc already sends to opentrack into Monado's
+`eyepiece-xr` (`crates/eyepiece-xr`) forwards the pose that pcdisplay already sends to opentrack into Monado's
 `remote` driver, so OpenXR applications can use the goggles' head tracking. It listens for the opentrack UDP
 packets on `127.0.0.1:4243` and sends Monado's remote-driver packets to `monado-service` on `127.0.0.1:4242`
 (TCP), together with the goggles' optics (default 44° diagonal field of view per eye and 63 mm IPD):
 
 ```sh
-eyepiece-pc --head-tracking --opentrack 127.0.0.1:4243
+pcdisplay --head-tracking --opentrack 127.0.0.1:4243
 P_OVERRIDE_ACTIVE_CONFIG=remote monado-service        # started only when VR is used
 eyepiece-xr                                           # see --help for --fov, --ipd, --height, --predict, --test
 ```

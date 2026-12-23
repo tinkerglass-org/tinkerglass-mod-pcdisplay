@@ -200,7 +200,7 @@ impl Drop for Session {
         self.control.stop.store(true, Ordering::Relaxed);
         if let Some(thread) = self.thread.take() {
             if thread.join().is_err() {
-                eprintln!("[eyepiece-pc] RPC session thread panicked");
+                eprintln!("[pcdisplay] RPC session thread panicked");
             }
         }
     }
@@ -637,7 +637,7 @@ fn apply_properties(
 fn command_line(args: &Args, schema: &Schema) -> Result<String, String> {
     let current = serde_json::to_value(args).map_err(|e| e.to_string())?;
     let defaults = serde_json::to_value(Args::default()).map_err(|e| e.to_string())?;
-    let mut words = vec!["eyepiece-pc".to_string()];
+    let mut words = vec!["pcdisplay".to_string()];
     for setting in &schema.settings {
         let value = &current[&setting.name];
         if value == &defaults[&setting.name] || value.is_null() {
@@ -670,11 +670,11 @@ fn parse_command_line(command: &str, schema: &Schema) -> Result<Args, String> {
     let mut words = shlex::split(command).ok_or("invalid command line quoting")?;
     if words
         .first()
-        .is_some_and(|word| word.ends_with("eyepiece-pc") || word.ends_with("eyepiece-pc.exe"))
+        .is_some_and(|word| word.ends_with("pcdisplay") || word.ends_with("pcdisplay.exe"))
     {
         words.remove(0);
     }
-    let args = Args::try_parse_from(std::iter::once("eyepiece-pc".to_string()).chain(words))
+    let args = Args::try_parse_from(std::iter::once("pcdisplay".to_string()).chain(words))
         .map_err(|e| e.to_string())?;
     if args.list || args.deploy {
         return Err("--list and --deploy are not supported in web settings".into());
@@ -751,7 +751,7 @@ fn metrics(s: &Snapshot) -> wire::Metrics {
         sampled_at_ms: match SystemTime::now().duration_since(UNIX_EPOCH) {
             Ok(time) => time.as_secs_f64() * 1000.0,
             Err(error) => {
-                eprintln!("[eyepiece-pc] cannot timestamp statistics: {error}");
+                eprintln!("[pcdisplay] cannot timestamp statistics: {error}");
                 0.0
             }
         },
@@ -797,7 +797,7 @@ fn spawn_session(
                         })
                         .is_err()
                     {
-                        eprintln!("[eyepiece-pc] RPC statistics output closed");
+                        eprintln!("[pcdisplay] RPC statistics output closed");
                     }
                 }),
             );
@@ -1722,7 +1722,7 @@ mod tests {
             desired_running: false,
         };
         saved.args.codec = "hevc".into();
-        let args = Args::try_parse_from(["eyepiece-pc", "--source", "test", "--web"]).unwrap();
+        let args = Args::try_parse_from(["pcdisplay", "--source", "test", "--web"]).unwrap();
 
         assert!(
             apply_cli_overrides(
@@ -1820,9 +1820,9 @@ mod tests {
             serde_json::to_value(args).unwrap(),
             serde_json::to_value(parsed).unwrap()
         );
-        assert!(parse_command_line("eyepiece-pc --fps 0", &schema).is_err());
-        assert!(parse_command_line("eyepiece-pc --list", &schema).is_err());
-        assert!(parse_command_line("eyepiece-pc --bitrate 'oops", &schema).is_err());
+        assert!(parse_command_line("pcdisplay --fps 0", &schema).is_err());
+        assert!(parse_command_line("pcdisplay --list", &schema).is_err());
+        assert!(parse_command_line("pcdisplay --bitrate 'oops", &schema).is_err());
         let invalid = Property {
             name: "bridge_args".into(),
             value: Some(Value {

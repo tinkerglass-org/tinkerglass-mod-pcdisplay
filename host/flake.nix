@@ -1,7 +1,7 @@
 {
   # A development shell only: it provides the toolchain and libraries, and the build is the
   # regular one (`cargo build --release`, `pnpm build` in web/), as on every other platform.
-  description = "eyepiece-pc development shell";
+  description = "pcdisplay development shell";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
   inputs.nixpkgs-darwin.url = "github:NixOS/nixpkgs/nixpkgs-26.05-darwin";
@@ -71,7 +71,7 @@
               ${lib.optionalString stdenv.hostPlatform.isDarwin ''
                 export NIX_LDFLAGS="$NIX_LDFLAGS -L$SDKROOT/usr/lib/swift -L${pkgs.swift}/lib/swift/macosx -lobjc"
               ''}
-              echo "eyepiece-pc dev shell: cargo build --release; (cd web && pnpm install && pnpm build)"
+              echo "pcdisplay dev shell: cargo build --release; (cd web && pnpm install && pnpm build)"
             '';
           };
         }

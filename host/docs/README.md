@@ -1,10 +1,10 @@
-# Eyepiece documentation
+# PC Display documentation
 
-Eyepiece uses the DJI Goggles 3 as a USB display for a PC, with head tracking sent back. These pages
-cover the PC tool (`eyepiece-pc`) and the goggles side (tinkerglass's PC Display mod and `pcdisplay_bridge`).
+PC Display uses the DJI Goggles 3 as a USB display for a PC, with head tracking sent back. These pages
+cover the PC tool (`pcdisplay`) and the goggles side (tinkerglass's PC Display mod and `pcdisplay_bridge`).
 Start with the [project README](../README.md) for an overview.
 
-## Using Eyepiece
+## Using PC Display
 
 | Page | Contents |
 |---|---|
@@ -22,7 +22,7 @@ Start with the [project README](../README.md) for an overview.
 |---|---|
 | [Architecture](architecture.md) | Pipeline, crates, latency design, status |
 | [Bridge protocol](protocol/bridge.md) | PC ↔ goggles wire format and state machine |
-| [RPC protocol](protocol/rpc.md) | Web UI ↔ `eyepiece-pc` |
+| [RPC protocol](protocol/rpc.md) | Web UI ↔ `pcdisplay` |
 
 ## Goggles side
 

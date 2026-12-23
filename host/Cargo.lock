@@ -791,7 +791,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "eyepiece-pc"
+name = "pcdisplay"
 version = "0.5.0"
 dependencies = [
  "axum",

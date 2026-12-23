@@ -934,13 +934,13 @@ impl Iterator for Chunks<'_> {
 pub const PROTOCOL: pb::Protocol = pb::Protocol::V2;
 
 /// The versions match exactly: goggles with an older protocol need a tinkerglass update (the
-/// tinkerglass web app installs it over ADB), a newer one needs a newer eyepiece-pc.
+/// tinkerglass web app installs it over ADB), a newer one needs a newer pcdisplay.
 fn check_protocol(w: &pb::Welcome) -> Result<(), String> {
     let version = if w.version.is_empty() { "?" } else { &w.version };
     let ours = PROTOCOL as u32;
     if w.protocol < ours {
         return Err(format!(
-            "the goggles run tinkerglass {version} (control protocol {}); eyepiece-pc {} needs protocol {ours}: \
+            "the goggles run tinkerglass {version} (control protocol {}); pcdisplay {} needs protocol {ours}: \
              update tinkerglass on the goggles first (with the tinkerglass web app)",
             w.protocol,
             env!("CARGO_PKG_VERSION")
@@ -948,8 +948,8 @@ fn check_protocol(w: &pb::Welcome) -> Result<(), String> {
     }
     if w.protocol > ours {
         return Err(format!(
-            "the goggles run tinkerglass {version} (control protocol {}); eyepiece-pc {} speaks protocol {ours}: \
-             update eyepiece-pc",
+            "the goggles run tinkerglass {version} (control protocol {}); pcdisplay {} speaks protocol {ours}: \
+             update pcdisplay",
             w.protocol,
             env!("CARGO_PKG_VERSION")
         ));
@@ -962,7 +962,7 @@ fn no_session(why: &str) -> String {
 }
 
 /// Our name and version, for the goggles' log.
-pub const CLIENT: &str = concat!("eyepiece-pc ", env!("CARGO_PKG_VERSION"));
+pub const CLIENT: &str = concat!("pcdisplay ", env!("CARGO_PKG_VERSION"));
 
 /// Start PC Display's bridge for a PC session (`args`, e.g. `-1`) and wait until it listens on
 /// its stream socket; its pid.
@@ -1173,7 +1173,7 @@ mod tests {
         let e = check_protocol(&w(1)).unwrap_err();
         assert!(e.contains("0.4.0") && e.contains("update tinkerglass on the goggles first"), "{e}");
         let e = check_protocol(&w(3)).unwrap_err();
-        assert!(e.contains("update eyepiece-pc"), "{e}");
+        assert!(e.contains("update pcdisplay"), "{e}");
         assert!(check_protocol(&w(PROTOCOL as u32)).is_ok());
     }
 

@@ -13,7 +13,7 @@
  * then; the PC opens its stream next). A TCP listener (-p) is for host tests only. While a stream is shown it holds
  * the GUI-hide lease of core.display. Writes only its run dir ($TG_RUN_DIR, default
  * tinkerglass's run/pcdisplay); never touches partitions, /system or /vendor. The bridge
- * protocol is the one of eyepiece-pc (docs there; schema: eyepiece-rpc.proto next to this mod).
+ * protocol is the one of pcdisplay (docs there; schema: eyepiece-rpc.proto next to this mod).
  * See mods/pcdisplay/README.md.
  */
 #include <arpa/inet.h>
@@ -148,7 +148,7 @@ const char *tmp_path(const char *name) {
     for (int i = 0; i < 8; i++) {
         if (cache[i].name == name) return cache[i].path;
         if (!cache[i].name) {
-            /* core.menu and eyepiece-pc set TG_RUN_DIR (run/pcdisplay) */
+            /* core.menu and pcdisplay set TG_RUN_DIR (run/pcdisplay) */
             const char *d = getenv("TG_RUN_DIR");
             snprintf(cache[i].path, sizeof(cache[i].path), "%s/%s", d && *d ? d : TG_PATH_RUN "/pcdisplay", name);
             cache[i].name = name;

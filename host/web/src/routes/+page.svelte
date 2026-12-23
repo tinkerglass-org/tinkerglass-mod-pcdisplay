@@ -4,7 +4,7 @@
 </script>
 
 <svelte:head>
-  <meta name="description" content="Local control room for Eyepiece PC streaming." />
+  <meta name="description" content="Local control room for PC Display." />
 </svelte:head>
 
 <ControlRoom storage={localStorage} copy={(text) => navigator.clipboard.writeText(text)} standalone={{ quit: quitApp }} />

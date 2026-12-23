@@ -130,7 +130,7 @@ impl KmsCapture {
                 "no framebuffer access on {}: the kernel hides buffer handles without CAP_SYS_ADMIN.\n  \
                  grant it to this binary: sudo setcap cap_sys_admin+ep {}",
                 cfg.device,
-                std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "<eyepiece-pc>".into())
+                std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "<pcdisplay>".into())
             ));
         }
         for h in dedup_handles(&fb.handles) {
@@ -215,7 +215,7 @@ impl KmsCapture {
                 Ok(t) => t,
                 Err(e) => {
                     // display off / driver without vblank: fall back to the timer
-                    eprintln!("[eyepiece-pc] kms: drmWaitVBlank failed ({e}); falling back to timer pacing");
+                    eprintln!("[pcdisplay] kms: drmWaitVBlank failed ({e}); falling back to timer pacing");
                     self.vblank_ok = false;
                     mono_us()
                 }

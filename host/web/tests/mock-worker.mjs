@@ -39,9 +39,9 @@ export function installMockWorker(schema) {
       phase: running ? "running" : "stopped",
       desiredRunning: running,
       connected: running,
-      commandLine: `eyepiece-pc --source ${values.source} --bitrate ${values.bitrate}`,
+      commandLine: `pcdisplay --source ${values.source} --bitrate ${values.bitrate}`,
       runningCommandLine: running
-        ? `eyepiece-pc --source ${runningValues.source} --bitrate ${runningValues.bitrate}`
+        ? `pcdisplay --source ${runningValues.source} --bitrate ${runningValues.bitrate}`
         : "",
     };
   }

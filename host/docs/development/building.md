@@ -13,8 +13,8 @@ Linux (Debian/Ubuntu package names; FFmpeg 9 headers, tested with 9.0.2):
 sudo apt install build-essential pkg-config libclang-dev \
     libavcodec-dev libavfilter-dev libavformat-dev libavutil-dev libdrm-dev \
     libpipewire-0.3-dev libspa-0.2-dev
-cargo build --release                       # → target/release/eyepiece-pc
-cargo build --release -p eyepiece-pc        # the CLI only
+cargo build --release                       # → target/release/pcdisplay
+cargo build --release -p pcdisplay        # the CLI only
 cargo build --release --no-default-features --features x11   # without PipeWire capture (no libpipewire needed)
 cargo test
 ```
@@ -33,9 +33,9 @@ Install once: [rustup](https://rustup.rs) (MSVC toolchain, with Visual Studio 20
 `C:\Program Files\LLVM` by itself), and Node.js 24 or newer for the web UI. Then:
 
 ```pwsh
-cargo build --release                    # → target\release\eyepiece-pc.exe, FFmpeg DLLs next to it
+cargo build --release                    # → target\release\pcdisplay.exe, FFmpeg DLLs next to it
 cd web; npx -y pnpm@10 install --frozen-lockfile; npx -y pnpm@10 build; cd ..   # → web\build
-target\release\eyepiece-pc.exe --open-web   # opens http://127.0.0.1:4174/
+target\release\pcdisplay.exe --open-web   # opens http://127.0.0.1:4174/
 ```
 
 FFmpeg needs no setup: the first build downloads the pinned BtbN FFmpeg 9 shared build (about 85 MB,

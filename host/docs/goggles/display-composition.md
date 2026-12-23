@@ -1,6 +1,6 @@
 # Goggles display composition
 
-How the DJI Goggles 3 compose their display and how Eyepiece puts PC video on it. Everything here describes
+How the DJI Goggles 3 compose their display and how PC Display puts PC video on it. Everything here describes
 **firmware 01.00.1600** and is not assumed to hold on other firmware. For the bridge that implements it see
 [the goggles bridge](bridge.md); the raw device inventory is in [the device dump](device-dump.md).
 
@@ -37,7 +37,7 @@ VOP0 outputs 1920×1080 at about 100 Hz.
   overlay input.
 - There is no display-plane scaler, so the PC scales every stream to the size it asks the bridge for. A stream
   smaller than the panel is shown 1:1, centred.
-- Eyepiece uses VIDEO0 for panel video and GFX1 for panes, which sit between the radio video and the GUI.
+- PC Display uses VIDEO0 for panel video and GFX1 for panes, which sit between the radio video and the GUI.
 - `dji_arhome` owns GFX1 by default and may provide AR markers and motion-controller functions. The bridge stops
   it only while it uses GFX1 and restores it afterwards (see [GFX1 panes](bridge.md#gfx1-panes)).
 - GFX1 accepts global alpha and per-pixel alpha with blending order 1. GFX0 is the GUI with pixel alpha.

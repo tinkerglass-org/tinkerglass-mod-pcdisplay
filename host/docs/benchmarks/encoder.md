@@ -71,12 +71,12 @@ cargo run --release -p eyepiece-av --example encoder_bench -- x264 h264 100 600
 cargo run --release -p eyepiece-av --example encoder_bench -- videotoolbox h264 100 600
 
 # Live pipeline without goggles
-cargo build --release -p eyepiece-pc
-target/release/eyepiece-pc --source screencapturekit --no-connect \
+cargo build --release -p pcdisplay
+target/release/pcdisplay --source screencapturekit --no-connect \
   --encoder videotoolbox --fps 100 --duration 10 --stats-interval 2
-target/release/eyepiece-pc --source screencapturekit --no-connect \
+target/release/pcdisplay --source screencapturekit --no-connect \
   --encoder videotoolbox --cpu-scale --fps 100 --duration 10 --stats-interval 2
-target/release/eyepiece-pc --source screencapturekit --no-connect \
+target/release/pcdisplay --source screencapturekit --no-connect \
   --encoder x264 --fps 100 --duration 10 --stats-interval 2
 ```
 

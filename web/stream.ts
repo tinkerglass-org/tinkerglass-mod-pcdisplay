@@ -9,7 +9,7 @@
 // launch request, so the bridge runs as from the goggles' menu), then the panel opens the
 // bridge's stream (the panel API's `stream`: on the web app's connection, USB or ADB).
 //
-// The protocol is eyepiece-pc's (protobuf, version 4): the bridge sends Info, the panel answers
+// The protocol is pcdisplay's (protobuf, version 4): the bridge sends Info, the panel answers
 // with one Configure (codec, mono layout) and starts sending video once that is acknowledged.
 import type { PanelCapture, PanelClient } from "#tg/panel";
 import { describe, pairName, refusal, select, type AccelPref, type Candidate, type CodecPref, type Probe, type Selection, type Want } from "./encoder.ts";
@@ -167,7 +167,7 @@ export async function startStream(o: StreamOptions): Promise<StreamHandle> {
     }
   }
   if (!opened)
-    throw new Error(failures.join("; ") + (want.codec === "auto" && want.accel === "auto" ? "; use eyepiece-pc" : "; choose Auto or another codec/encoder"));
+    throw new Error(failures.join("; ") + (want.codec === "auto" && want.accel === "auto" ? "; use the tinkerglass app" : "; choose Auto or another codec/encoder"));
   const { enc: encoder, actual } = opened;
   const cand = actual.candidate;
   const encName = pairName(cand.codec, cand.accel);

@@ -43,7 +43,7 @@ export async function previewCommand(enabled: boolean, keyframesOnly = false): P
   };
 }
 
-/** Asks eyepiece-pc to quit: the stream stops and the web UI server exits. */
+/** Asks pcdisplay to quit: the stream stops and the web UI server exits. */
 export async function quitApp(fetcher: typeof fetch = fetch): Promise<void> {
   const session = await fetcher("/api/session", { cache: "no-store" });
   if (!session.ok) throw new Error(`Backend session request failed (${session.status})`);

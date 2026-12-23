@@ -9,9 +9,9 @@ binary_dir=${BINARY_DIR:-target/release}
 # the built web UI (cd web && pnpm build), served by every start
 web_dir=${WEB_DIR:-web/build}
 arch=$(uname -m)
-name="eyepiece-pc-${version}-macos-${arch}"
+name="pcdisplay-${version}-macos-${arch}"
 staging="${output_dir}/${name}"
-app="${staging}/Eyepiece.app"
+app="${staging}/PCDisplay.app"
 dmg="${output_dir}/${name}.dmg"
 
 if [[ ! -f "$web_dir/index.html" ]]; then
@@ -24,7 +24,7 @@ if [[ -e "$staging" || -e "$dmg" ]]; then
 fi
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks" "$app/Contents/Resources"
 cp packaging/macos/Info.plist "$app/Contents/Info.plist"
-cp "$binary_dir/eyepiece-pc" "$app/Contents/MacOS/"
+cp "$binary_dir/pcdisplay" "$app/Contents/MacOS/"
 cp README.md LICENSE "$app/Contents/Resources/"
 cp -R "$web_dir" "$app/Contents/Resources/web"
 if [[ ${INCLUDE_HOMEBREW_METADATA:-0} == 1 ]]; then
@@ -44,13 +44,13 @@ ruby --disable-gems packaging/macos/bundle-libraries.rb "$app"
 while IFS= read -r -d '' library; do
     codesign --force --sign - "$library"
 done < <(find "$app/Contents/Frameworks" -type f -name '*.dylib' -print0)
-codesign --force --sign - "$app/Contents/MacOS/eyepiece-pc"
+codesign --force --sign - "$app/Contents/MacOS/pcdisplay"
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
 
-"$app/Contents/MacOS/eyepiece-pc" --version
-"$app/Contents/MacOS/eyepiece-pc" --source test --no-connect --encoder x264 --codec h264 --fps 30 --duration 1
+"$app/Contents/MacOS/pcdisplay" --version
+"$app/Contents/MacOS/pcdisplay" --source test --no-connect --encoder x264 --codec h264 --fps 30 --duration 1
 ln -s /Applications "$staging/Applications"
-hdiutil create -quiet -volname Eyepiece -srcfolder "$staging" -format UDZO "$dmg"
+hdiutil create -quiet -volname "PC Display" -srcfolder "$staging" -format UDZO "$dmg"
 hdiutil verify -quiet "$dmg"
 echo "Created $dmg (ad-hoc signed; not notarized)"

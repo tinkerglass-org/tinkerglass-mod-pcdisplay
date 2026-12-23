@@ -1,7 +1,7 @@
 //! The goggles' link interfaces in the tinkerglass USB mode: two identical interfaces (vendor
 //! class ff, subclass 54, protocol 1; one bulk OUT and one bulk IN endpoint each), each a
 //! connection of tinkerglass' control link (see [`crate::control`]). A program claims one; the
-//! tinkerglass web app takes only the first, so eyepiece-pc takes the highest free one (as
+//! tinkerglass web app takes only the first, so pcdisplay takes the highest free one (as
 //! `tg screencast` does). Other interfaces stay untouched (adb keeps its own).
 
 use nusb::descriptors::{ConfigurationDescriptor, TransferType};
@@ -102,7 +102,7 @@ fn find_candidate(serial: Option<&str>) -> Result<Candidate, String> {
 
 /// Both link interfaces are held: who usually holds them.
 pub const LINKS_BUSY: &str = "both link interfaces of the goggles are in use by other programs (another \
-     eyepiece-pc, a second tinkerglass web app tab or window, a tg command such as tg screencast): close \
+     pcdisplay, a second tinkerglass web app tab or window, a tg command such as tg screencast): close \
      one, or replug the goggles";
 
 /// A claim that failed: held by another program, or another error.
@@ -315,7 +315,7 @@ mod tests {
     #[test]
     fn the_highest_free_link_interface_is_claimed() {
         assert_eq!(link_order(vec![9, 10]), [10, 9]);
-        // 10 held (by another eyepiece-pc or a tg command): 9
+        // 10 held (by another pcdisplay or a tg command): 9
         let mut tried = Vec::new();
         let got = claim_first(&[10, 9], |n| {
             tried.push(n);

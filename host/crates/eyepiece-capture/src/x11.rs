@@ -64,7 +64,7 @@ impl X11Capture {
             match VblankClock::open(&cfg.vblank_device) {
                 Ok(v) => Some(v),
                 Err(e) => {
-                    eprintln!("[eyepiece-pc] x11: no vblank clock ({e}), timer pacing");
+                    eprintln!("[pcdisplay] x11: no vblank clock ({e}), timer pacing");
                     None
                 }
             }

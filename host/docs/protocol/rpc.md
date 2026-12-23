@@ -1,6 +1,6 @@
-# RPC protocol (web UI ↔ eyepiece-pc)
+# RPC protocol (web UI ↔ pcdisplay)
 
-The RPC protocol lets a client read and change `eyepiece-pc` settings, control the
+The RPC protocol lets a client read and change `pcdisplay` settings, control the
 streaming session, and receive telemetry, head pose and an encoded preview. The built-in
 web UI is the main client; any program can use it through a WebSocket or through
 stdin/stdout.
@@ -22,8 +22,8 @@ separately in [`contract/settings.json`](../../contract/settings.json).
 
 | Mode | Start | Notes |
 |---|---|---|
-| WebSocket | `eyepiece-pc --web` | Serves the static web app on `http://127.0.0.1:4174/` (`EYEPIECE_PORT` changes the port) and the RPC at `/api/rpc`. |
-| stdio | `eyepiece-pc --rpc` | Binary frames on stdin and stdout; no HTTP server. |
+| WebSocket | `pcdisplay --web` | Serves the static web app on `http://127.0.0.1:4174/` (`EYEPIECE_PORT` changes the port) and the RPC at `/api/rpc`. |
+| stdio | `pcdisplay --rpc` | Binary frames on stdin and stdout; no HTTP server. |
 
 WebSocket connection:
 
@@ -119,7 +119,7 @@ message Value { oneof kind { bool boolean = 1; sint64 integer = 2; double number
   connection.
 
 Settings are validated against that schema; the saved settings are persisted by
-`eyepiece-pc` and a stream that was running is resumed when the server restarts. The browser
+`pcdisplay` and a stream that was running is resumed when the server restarts. The browser
 does not persist settings.
 
 ## Session phases and live updates
@@ -198,6 +198,6 @@ untrusted users. `EYEP_DEV_ORIGIN` adds one localhost origin for the Vite dev se
 
 Plain HTTP endpoints sit beside the RPC. `/api/hello` (GET and its OPTIONS preflight) only names the
 program, its version and the UI address, readable cross-origin by the discovery origins of the
-[web UI](../web-ui.md#discovery-from-tinkerglass). `/api/quit` stops the stream and exits eyepiece-pc. It needs
+[web UI](../web-ui.md#discovery-from-tinkerglass). `/api/quit` stops the stream and exits pcdisplay. It needs
 the token in an `x-eyepiece-token` header (which a foreign site cannot send without a preflight that is never
 answered) and refuses cross-site requests.

@@ -39,7 +39,7 @@
     createClient?: ConnectionOptions["createClient"];
     storage: Pick<Storage, "getItem" | "setItem">;
     copy: (text: string) => Promise<void>;
-    /** on eyepiece-pc's own page: what its server does for it. Undefined in tinkerglass, which shows the goggles itself. */
+    /** on pcdisplay's own page: what its server does for it. Undefined in tinkerglass, which shows the goggles itself. */
     standalone?: { quit: () => Promise<void> };
   } = $props();
   const tabs = $derived(["Overview", ...(standalone ? ["Goggles"] : []), "Statistics", "Compare", "Settings", "Log"]);
@@ -191,7 +191,7 @@
     }
   }
 
-  async function quitEyepiece() {
+  async function quitProgram() {
     try {
       await standalone?.quit();
       quit = true;
@@ -201,7 +201,7 @@
     }
   }
 
-  /** eyepiece-pc shows the system's file dialog: a page's own file input never reveals the path. */
+  /** pcdisplay shows the system's file dialog: a page's own file input never reveals the path. */
   async function browseVideoFile() {
     const setting = findSetting(schema, "input");
     if (!setting || pickingFile) return;
@@ -388,7 +388,7 @@
 <main class="eyepiece" class:shell={!!standalone}>
   <header class="topbar">
     {#if standalone}<a class="brand" href="/"
-      ><span class="brand-mark">E</span><span>eyepiece<span class="brand-sub"> / PC CONTROL</span></span></a
+      ><span class="brand-mark">P</span><span>PC Display<span class="brand-sub"> / CONTROL</span></span></a
     >{/if}
     <div class="header-actions">
       <StatusBar {workerStatus} {phase} {connected} {desiredRunning} noConnect={Boolean(values.no_connect)} />
@@ -415,12 +415,12 @@
   />
   <ConfirmDialog
     bind:open={confirmingQuit}
-    title="Quit eyepiece-pc?"
-    message="The stream stops and eyepiece-pc exits; this page stops working until you start it again."
+    title="Quit PC Display?"
+    message="The stream stops and PC Display exits; this page stops working until you start it again."
     confirmLabel="Quit"
-    onConfirm={() => void quitEyepiece()}
+    onConfirm={() => void quitProgram()}
   />
-  {#if quit}<div class="notice" role="status">eyepiece-pc has quit. You can close this tab.</div>{/if}
+  {#if quit}<div class="notice" role="status">PC Display has quit. You can close this tab.</div>{/if}
   {#if resetUndo}<div class="notice">
       Settings reset. <button class="secondary" onclick={undoReset}>Undo</button>
     </div>{/if}
@@ -496,7 +496,7 @@
   {/if}
 
   {#if standalone}
-    <footer><span>Eyepiece Local Control UI</span><span>Loopback Only · RPC Worker {workerStatus}</span></footer>
+    <footer><span>PC Display Local Control UI</span><span>Loopback Only · RPC Worker {workerStatus}</span></footer>
   {/if}
 </main>
 

@@ -27,7 +27,7 @@ test("frames are cut from any split of the stream", () => {
     for (let i = 0; i < bytes.length; i += size) out.push(...f.push(bytes.subarray(i, i + size)).map((x) => [...x]));
     assert.deepEqual(out, [[...frame(1, 2, 3)], [...frame(4)], [...frame(5, 6)]], `pieces of ${size}`);
   }
-  assert.throws(() => new Frames().push(new TextEncoder().encode("Usage: eyepiece-pc")), /something else/);
+  assert.throws(() => new Frames().push(new TextEncoder().encode("Usage: pcdisplay")), /something else/);
 });
 
 test("messages go both ways, and stopping ends the program by its input", async () => {
@@ -45,17 +45,17 @@ test("messages go both ways, and stopping ends the program by its input", async 
 
 test("a program that fails leaves the last thing it said", async () => {
   const t = program(), e = new Engine(t.p);
-  t.complain("[eyepiece-pc] starting\n[eyepiece-pc] RPC error: no config directory\n");
+  t.complain("[pcdisplay] starting\n[pcdisplay] RPC error: no config directory\n");
   t.end(1);
-  assert.equal(await e.ended, "[eyepiece-pc] RPC error: no config directory");
+  assert.equal(await e.ended, "[pcdisplay] RPC error: no config directory");
   const silent = program(), s = new Engine(silent.p);
   silent.end(127);
-  assert.equal(await s.ended, "eyepiece-pc ended with code 127");
+  assert.equal(await s.ended, "PC Display ended with code 127");
 });
 
 test("output that is no protocol ends the program", async () => {
   const t = program(), e = new Engine(t.p);
-  t.say(new TextEncoder().encode("Usage: eyepiece-pc"));
+  t.say(new TextEncoder().encode("Usage: pcdisplay"));
   assert.match(await e.ended, /something else/);
   assert.ok(t.state.killed);
 });

@@ -35,17 +35,17 @@ listed under tinkerglass differences and win where they disagree.
 - tinkerglass with control protocol 2 installed on the goggles with the **PC Display** mod 0.6.0 or newer, its
   mods running and the goggles in tinkerglass's USB mode (install and start steps are in the tinkerglass
   documentation).
-- The PC side, **eyepiece-pc** 0.5.0 or newer (this repository). No `adb`.
+- The PC side, **pcdisplay** 0.5.0 or newer (this repository). No `adb`.
 
 ## Starting the bridge
 
-1. **From the PC (default).** `eyepiece-pc` sends a `Launch` of PC Display's entry with `-1 <args>` over
+1. **From the PC (default).** `pcdisplay` sends a `Launch` of PC Display's entry with `-1 <args>` over
    tinkerglass's control link (core.link turns it into the menu service's launch request), so the bridge starts as
    from the goggles' menu, and opens the bridge's stream with the pid from the answer. The bridge exits with the
    PC session (`-1`). A bridge already running from the menu hands over by itself. Nothing is pushed to the
-   goggles; if the mod is not installed, or the tinkerglass mods are not running, `eyepiece-pc` stops with a
+   goggles; if the mod is not installed, or the tinkerglass mods are not running, `pcdisplay` stops with a
    message saying so. See the [CLI guide](../usage.md).
-2. **From the goggles' menu.** **More → PC Display**, then `eyepiece-pc --no-launch`.
+2. **From the goggles' menu.** **More → PC Display**, then `pcdisplay --no-launch`.
 3. **By hand** from `adb shell`: `/vendor/tinkerglass/current/mods/pcdisplay/bin/pcdisplay_bridge -h` lists the
    options. A bridge started from the ADB shell runs in another SELinux domain than the menu's; prefer 1 or 2.
 
@@ -123,7 +123,7 @@ A running GFX1 stream can be replaced by sending another `Configure` (see
 
 The options are listed in tinkerglass's
 [PC Display README](https://github.com/tinkerglass-org/tinkerglass/blob/main/mods/pcdisplay/README.md#bridge-options).
-eyepiece-pc starts the bridge with `-1` through core.menu's launch request; GUI opacity and pane alpha are
+pcdisplay starts the bridge with `-1` through core.menu's launch request; GUI opacity and pane alpha are
 configured through the protocol, not through options.
 
 ## Safety
@@ -184,7 +184,7 @@ tinkerglass builds and installs the bridge with its PC Display mod (`mods/pcdisp
 repository; see its documentation for the toolchain and the install). The bridge needs the schema of this
 repository, `contract/eyepiece-rpc.proto`, at build time. `build.sh host` there builds an x86-64
 `pcdisplay_bridge_host` for protocol tests on the PC (see
-[building](../development/building.md#bridge-interoperability-tests)). eyepiece-pc never pushes a bridge to the
+[building](../development/building.md#bridge-interoperability-tests)). pcdisplay never pushes a bridge to the
 goggles and never writes to `/vendor`.
 
 ## Known limits

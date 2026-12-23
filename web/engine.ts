@@ -1,4 +1,4 @@
-// eyepiece-pc, run by the desktop app for this panel (`eyepiece-pc --rpc`): its control protocol, length-prefixed protobuf,
+// pcdisplay, run by the desktop app for this panel (`pcdisplay --rpc`): its control protocol, length-prefixed protobuf,
 // over stdin and stdout, as the socket the control room's client expects.
 import type { HostProgram } from "#tg/panel";
 import type { RpcSocket } from "../host/web/src/lib/rpc.ts";
@@ -18,7 +18,7 @@ export class Frames {
     let at = 0;
     while (all.length - at >= 4) {
       const size = new DataView(all.buffer, at).getUint32(0);
-      if (!size || size > MAX_FRAME) throw new Error("eyepiece-pc sent something else than its protocol");
+      if (!size || size > MAX_FRAME) throw new Error("PC Display sent something else than its protocol");
       if (all.length - at < 4 + size) break;
       out.push(all.slice(at, at += 4 + size));
     }
@@ -61,14 +61,14 @@ export class Engine implements RpcSocket {
     await errors;
     for (const listener of this.closes) listener();
     if (this.stopping) return "";
-    return this.failure || this.said.trim().split("\n").at(-1) || `eyepiece-pc ended${code === null ? "" : ` with code ${code}`}`;
+    return this.failure || this.said.trim().split("\n").at(-1) || `PC Display ended${code === null ? "" : ` with code ${code}`}`;
   }
 
   private async log(): Promise<void> {
     const text = new TextDecoder(), err = this.program.stderr.getReader();
     for (let r = await err.read(); !r.done; r = await err.read()) {
       const s = text.decode(r.value, { stream: true });
-      console.info(`eyepiece-pc: ${s.trimEnd()}`);
+      console.info(`pcdisplay: ${s.trimEnd()}`);
       this.said = (this.said + s).slice(-2000);
     }
   }

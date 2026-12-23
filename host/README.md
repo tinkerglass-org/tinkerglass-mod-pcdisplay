@@ -1,13 +1,13 @@
-# eyepiece-pc
+# PC Display for the PC
 
-PC side of **Eyepiece**: use the DJI Goggles 3 as a USB display for your PC, with head tracking back.
-`eyepiece-pc` captures the PC screen, encodes it with low latency (NVENC, VAAPI, AMF, QSV, macOS
+The PC side of tinkerglass's **PC Display** mod: use the DJI Goggles 3 as a USB display for your PC, with head tracking back.
+`pcdisplay` captures the PC screen, encodes it with low latency (NVENC, VAAPI, AMF, QSV, macOS
 VideoToolbox or x264 through the FFmpeg libraries) and sends it over USB to the PC Display bridge (`pcdisplay_bridge`) on
 the goggles. The goggles' head attitude comes back at 100 Hz and is forwarded to
 [opentrack](https://github.com/opentrack/opentrack), so games with head-tracking support can use it.
 
 ```
- screen capture ─► convert (GPU) ─► encode ─► eyepiece-pc ══ USB ══► pcdisplay_bridge ─► hardware decode ─► goggles display
+ screen capture ─► convert (GPU) ─► encode ─► pcdisplay ══ USB ══► pcdisplay_bridge ─► hardware decode ─► goggles display
                                                   ▲                          │
                                        opentrack ◄┴── head pose, frame stats ◄┘
 ```
@@ -34,10 +34,10 @@ web UI's RPC.
 
 ## Requirements
 
-eyepiece-pc 0.5.0 needs tinkerglass with control protocol 2 (the release after 0.4.0) and its PC Display mod 0.6.0
+pcdisplay 0.5.0 needs tinkerglass with control protocol 2 (the release after 0.4.0) and its PC Display mod 0.6.0
 or newer on the goggles, in tinkerglass's USB mode. Older goggles get "update tinkerglass on the goggles". Later
-tinkerglass releases on control protocol 2 keep working; only a newer control protocol needs a newer eyepiece-pc
-("update eyepiece-pc"). See [transports](docs/transports.md).
+tinkerglass releases on control protocol 2 keep working; only a newer control protocol needs a newer pcdisplay
+("update pcdisplay"). See [transports](docs/transports.md).
 
 ## Quick start
 
@@ -46,22 +46,22 @@ tinkerglass releases on control protocol 2 keep working; only a newer control pr
 3. Run it:
 
 ```sh
-eyepiece-pc                       # capture the first screen, best encoder
-eyepiece-pc --head-tracking       # stream and head tracking to opentrack
-eyepiece-pc --open-web            # and open the web UI (http://127.0.0.1:4174/)
-eyepiece-pc --no-web              # plain command line: no web UI, nothing saved
+pcdisplay                       # capture the first screen, best encoder
+pcdisplay --head-tracking       # stream and head tracking to opentrack
+pcdisplay --open-web            # and open the web UI (http://127.0.0.1:4174/)
+pcdisplay --no-web              # plain command line: no web UI, nothing saved
 ```
 
-`eyepiece-pc` starts the bridge on the goggles by itself. Everything is experimental: **never use it while flying.**
+`pcdisplay` starts the bridge on the goggles by itself. Everything is experimental: **never use it while flying.**
 
-Started from the desktop (double-clicking `eyepiece-pc.exe`, the macOS app, the AppImage), eyepiece-pc opens the web
+Started from the desktop (double-clicking `pcdisplay.exe`, the macOS app, the AppImage), pcdisplay opens the web
 UI in the browser and shows a tray icon (open the web UI, start or stop the stream, quit) instead of streaming at
 once. The web UI has a Quit button in every mode.
 
 ## Known issues
 
 - **Mouse pointer on Windows (DXGI).** Desktop Duplication frames do not contain a hardware cursor, and on
-  Windows 11 26H2 the pointer went missing from the stream. eyepiece-pc now draws it itself
+  Windows 11 26H2 the pointer went missing from the stream. pcdisplay now draws it itself
   (`--dxgi-cursor auto`, the default: only when the captured image does not already show it; `on`, `off`).
   Pointers on a rotated display are not handled yet.
 

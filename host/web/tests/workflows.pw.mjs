@@ -457,7 +457,7 @@ for (const viewport of [
   });
 }
 
-test("the video file is chosen with eyepiece-pc's file dialog", async ({ page }) => {
+test("the video file is chosen with pcdisplay's file dialog", async ({ page }) => {
   await page.locator(".capture-group select").first().selectOption("file");
   await page.getByRole("button", { name: "Browse…" }).click();
   await expect(page.getByRole("textbox", { name: "Video file", exact: true })).toHaveValue("/videos/clip.mkv");
@@ -484,13 +484,13 @@ test("reset asks first, then restores the defaults with undo", async ({ page }) 
   await expect(dialog).toBeVisible();
 });
 
-test("quit asks first, then stops eyepiece-pc", async ({ page }) => {
+test("quit asks first, then stops pcdisplay", async ({ page }) => {
   await page.getByRole("button", { name: "Quit", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Quit eyepiece-pc?" });
+  const dialog = page.getByRole("dialog", { name: "Quit PC Display?" });
   await dialog.getByRole("button", { name: "Cancel" }).click();
   expect(await page.evaluate(() => window.mockWorker.quits)).toBe(0);
   await page.getByRole("button", { name: "Quit", exact: true }).click();
   await dialog.getByRole("button", { name: "Quit" }).click();
-  await expect(page.getByText("eyepiece-pc has quit.")).toBeVisible();
+  await expect(page.getByText("PC Display has quit.")).toBeVisible();
   expect(await page.evaluate(() => window.mockWorker.quits)).toBe(1);
 });

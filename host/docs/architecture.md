@@ -4,7 +4,7 @@
  KMS plane / PipeWire / X11 / DXGI ──► convert (GPU: scale, letterbox, NV12) ──► encode (NVENC/VAAPI/…)
         stamped at PC vblank               stage A thread                          stage B thread
                                                                                        │ Annex-B AU, pts = capture time
- opentrack UDP ◄── pose ◄──────── Eyepiece protocol (link stream on USB) ◄─────────────┘──► pcdisplay_bridge
+ opentrack UDP ◄── pose ◄──────── bridge protocol (link stream on USB) ◄───────────────┘──► pcdisplay_bridge
 ```
 
 ## Design and latency
@@ -16,7 +16,7 @@ The workspace crates (`crates/`) keep the engine usable without a UI:
 | `eyepiece-link` | The [bridge protocol](protocol/bridge.md) over a link stream (or TCP to a test bridge) without an extra access-unit copy, the receive thread, windowed min-RTT clock sync, keyframe requests, opentrack output, statistics; tinkerglass's control link on a USB link interface (`control`, `usb`). No FFmpeg. |
 | `eyepiece-capture` | The `Capture` trait and its backends: `kms` (libdrm, vblank pacing), `x11` (XShm), `portal` (PipeWire, default feature `pipewire`), `dxgi` (Windows) and `screencapturekit` (macOS), plus `pacer` (refresh decimation). No FFmpeg. |
 | `eyepiece-av` | FFmpeg bindings (bindgen), zero-copy DMA-BUF and CPU frame wrapping, the GPU converter (libavfilter), encoder presets, Annex-B handling, test and file sources. |
-| `eyepiece-pc` | `session::run(Config, Control, Events)` (the library API), `cli` (options to `Config`), `goggles` (tinkerglass's status and the mods' settings over the control link), and `rpc` (settings, session control and the web server). |
+| `pcdisplay` | `session::run(Config, Control, Events)` (the library API), `cli` (options to `Config`), `goggles` (tinkerglass's status and the mods' settings over the control link), and `rpc` (settings, session control and the web server). |
 | `eyepiece-xr` | A separate small tool that forwards the opentrack pose into Monado's remote driver for OpenXR on Linux; see [head tracking](head-tracking.md#openxr-through-monado-linux-experimental). |
 
 Latency measures:

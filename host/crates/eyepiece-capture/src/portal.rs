@@ -171,7 +171,7 @@ fn run_stream(fd: OwnedFd, node: u32, fps: u32, shared: Arc<Shared>, quit_rx: pw
     let core = context.connect_fd_rc(fd, None).map_err(e)?;
     let stream = pw::stream::StreamBox::new(
         &core,
-        "eyepiece-pc",
+        "pcdisplay",
         pw::properties::properties! {
             *pw::keys::MEDIA_TYPE => "Video",
             *pw::keys::MEDIA_CATEGORY => "Capture",

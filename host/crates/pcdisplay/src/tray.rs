@@ -23,7 +23,7 @@ pub enum Action {
 /// (idle, starting, running, stopping) when it changed.
 pub fn run(act: &dyn Fn(Action), phase: &mut dyn FnMut() -> Option<String>, exit: &AtomicBool) -> Result<(), String> {
     let events = EventLoop::new()?;
-    let open = MenuItem::new("Open eyepiece-pc", true, None);
+    let open = MenuItem::new("Open PC Display", true, None);
     let start = MenuItem::new("Start stream", false, None);
     let stop = MenuItem::new("Stop stream", false, None);
     let quit = MenuItem::new("Quit", true, None);
@@ -40,7 +40,7 @@ pub fn run(act: &dyn Fn(Action), phase: &mut dyn FnMut() -> Option<String>, exit
     let tray = TrayIconBuilder::new()
         .with_menu(Box::new(menu))
         .with_menu_on_left_click(cfg!(target_os = "macos"))
-        .with_tooltip("eyepiece-pc")
+        .with_tooltip("PC Display")
         .with_icon(icon()?)
         .build()
         .map_err(|e| format!("tray icon: {e}"))?;
@@ -72,7 +72,7 @@ pub fn run(act: &dyn Fn(Action), phase: &mut dyn FnMut() -> Option<String>, exit
         if let Some(phase) = phase() {
             start.set_enabled(phase == "idle");
             stop.set_enabled(phase == "running" || phase == "starting");
-            let _ = tray.set_tooltip(Some(format!("eyepiece-pc: {}", match phase.as_str() {
+            let _ = tray.set_tooltip(Some(format!("PC Display: {}", match phase.as_str() {
                 "running" => "streaming",
                 "idle" => "not streaming",
                 other => other,

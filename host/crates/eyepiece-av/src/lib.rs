@@ -1,4 +1,4 @@
-//! FFmpeg side of eyepiece-pc: wrap captured buffers as AVFrames, convert (GPU where
+//! FFmpeg side of pcdisplay: wrap captured buffers as AVFrames, convert (GPU where
 //! possible), encode with low-latency settings, emit Annex-B access units.
 
 pub mod annexb;

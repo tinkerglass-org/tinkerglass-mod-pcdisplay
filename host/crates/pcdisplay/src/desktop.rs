@@ -67,26 +67,26 @@ pub fn error_box(message: &str) {
     {
         use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
         let text = wide(message);
-        let title = wide("eyepiece-pc");
+        let title = wide("PC Display");
         unsafe { MessageBoxW(std::ptr::null_mut(), text.as_ptr(), title.as_ptr(), MB_OK | MB_ICONERROR) };
     }
     #[cfg(not(windows))]
     {
-        eprintln!("[eyepiece-pc] {message}");
+        eprintln!("[pcdisplay] {message}");
         // best effort: nobody may see stderr after a desktop start
         let _ = if cfg!(target_os = "macos") {
             let quoted = message.replace('\\', "\\\\").replace('"', "\\\"");
             std::process::Command::new("osascript")
-                .args(["-e", &format!("display alert \"eyepiece-pc\" message \"{quoted}\" as critical")])
+                .args(["-e", &format!("display alert \"PC Display\" message \"{quoted}\" as critical")])
                 .status()
         } else {
-            std::process::Command::new("zenity").args(["--error", "--title=eyepiece-pc", "--text", message]).status()
+            std::process::Command::new("zenity").args(["--error", "--title=PC Display", "--text", message]).status()
         };
     }
 }
 
 /// Ask for a video file with the system's file dialog. The web UI runs on the same computer as
-/// eyepiece-pc (loopback only), so the dialog appears where the user is; `Ok(None)` is a cancel.
+/// pcdisplay (loopback only), so the dialog appears where the user is; `Ok(None)` is a cancel.
 /// Blocks until the dialog closes.
 pub fn pick_video_file() -> Result<Option<String>, String> {
     #[cfg(windows)]
@@ -95,14 +95,14 @@ pub fn pick_video_file() -> Result<Option<String>, String> {
     }
     #[cfg(target_os = "macos")]
     {
-        dialog_command("osascript", &["-e", "POSIX path of (choose file with prompt \"Video file for eyepiece-pc\")"])
+        dialog_command("osascript", &["-e", "POSIX path of (choose file with prompt \"Video file for PC Display\")"])
             .map(|result| result.ok_or_else(|| "osascript is not available".to_string()))?
     }
     #[cfg(not(any(windows, target_os = "macos")))]
     {
         let dialogs: [(&str, &[&str]); 2] = [
-            ("zenity", &["--file-selection", "--title=Video file for eyepiece-pc"]),
-            ("kdialog", &["--getopenfilename", ".", "video/*", "--title", "Video file for eyepiece-pc"]),
+            ("zenity", &["--file-selection", "--title=Video file for PC Display"]),
+            ("kdialog", &["--getopenfilename", ".", "video/*", "--title", "Video file for PC Display"]),
         ];
         for (program, args) in dialogs {
             if let Some(result) = dialog_command(program, args)? {
@@ -137,7 +137,7 @@ fn windows_file_dialog() -> Result<Option<String>, String> {
         let filter: Vec<u16> = "Video files\0*.mkv;*.mp4;*.mov;*.webm;*.avi;*.ts;*.m2ts;*.flv;*.wmv\0All files\0*.*\0\0"
             .encode_utf16()
             .collect();
-        let title = wide("Video file for eyepiece-pc");
+        let title = wide("Video file for PC Display");
         let mut file = vec![0u16; 32 * 1024];
         let mut dialog: OPENFILENAMEW = unsafe { std::mem::zeroed() };
         dialog.lStructSize = std::mem::size_of::<OPENFILENAMEW>() as u32;

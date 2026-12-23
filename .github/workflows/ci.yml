@@ -12,7 +12,7 @@ jobs:
     if: github.ref_type != 'tag'
     uses: tinkerglass-org/tinkerglass/.github/workflows/mod-build.yaml@eaca3cdd37f34132a803dfb873d4bb1f5f382c15
 
-  # eyepiece-pc for the PC (`host` in mod.json), with its libraries: for a release, or by hand (workflow_dispatch) to try it
+  # pcdisplay for the PC (`host` in mod.json), with its libraries: for a release, or by hand (workflow_dispatch) to try it
   web:
     if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -78,16 +78,16 @@ jobs:
           export VERSION="${GITHUB_SHA::7}" LINUXDEPLOY="$RUNNER_TEMP/linuxdeploy-x86_64.AppImage"
           export FFMPEG_INCLUDE_DIR="$RUNNER_TEMP/ffmpeg/include" FFMPEG_LIB_DIR="$RUNNER_TEMP/ffmpeg/lib"
           (export LD_LIBRARY_PATH="$RUNNER_TEMP/ffmpeg/lib"; packaging/linux/build-appimage.sh)
-          tar -czf eyepiece-pc-linux-x64.tar.gz -C target/appimage/AppDir .
+          tar -czf pcdisplay-linux-x64.tar.gz -C target/appimage/AppDir .
       - name: It runs without this machine's FFmpeg
         run: |
-          mkdir "$RUNNER_TEMP/try" && tar -xzf eyepiece-pc-linux-x64.tar.gz -C "$RUNNER_TEMP/try"
+          mkdir "$RUNNER_TEMP/try" && tar -xzf pcdisplay-linux-x64.tar.gz -C "$RUNNER_TEMP/try"
           mv "$RUNNER_TEMP/ffmpeg" "$RUNNER_TEMP/ffmpeg-away"
-          "$RUNNER_TEMP/try/usr/bin/eyepiece-pc" --source test --no-connect --encoder x264 --codec h264 --fps 30 --duration 1
+          "$RUNNER_TEMP/try/usr/bin/pcdisplay" --source test --no-connect --encoder x264 --codec h264 --fps 30 --duration 1
           mv "$RUNNER_TEMP/ffmpeg-away" "$RUNNER_TEMP/ffmpeg"
       - uses: actions/upload-artifact@v7
         with:
-          path: host/eyepiece-pc-linux-x64.tar.gz
+          path: host/pcdisplay-linux-x64.tar.gz
           archive: false
 
   windows:
@@ -108,19 +108,19 @@ jobs:
           name: web-ui
           path: host/web/build
       # eyepiece-av's build script fetches its FFmpeg and copies the DLLs beside the program
-      - run: cargo build --release --locked --bin eyepiece-pc
+      - run: cargo build --release --locked --bin pcdisplay
       - run: cargo test --release --locked
       - name: Package
         run: |
           mkdir pkg
-          cp target/release/eyepiece-pc.exe target/release/*.dll LICENSE pkg/
+          cp target/release/pcdisplay.exe target/release/*.dll LICENSE pkg/
           cp target/ffmpeg/*/LICENSE.txt pkg/FFMPEG-LICENSE.txt
           cp -r web/build pkg/web
-          tar -czf eyepiece-pc-win32-x64.tar.gz -C pkg .
-          pkg/eyepiece-pc.exe --version
+          tar -czf pcdisplay-win32-x64.tar.gz -C pkg .
+          pkg/pcdisplay.exe --version
       - uses: actions/upload-artifact@v7
         with:
-          path: host/eyepiece-pc-win32-x64.tar.gz
+          path: host/pcdisplay-win32-x64.tar.gz
           archive: false
 
   macos:
@@ -145,16 +145,16 @@ jobs:
         with:
           name: web-ui
           path: host/web/build
-      - run: cargo build --release --locked --bin eyepiece-pc
+      - run: cargo build --release --locked --bin pcdisplay
       - run: cargo test --release --locked
       # signs the app ad hoc and runs it
       - name: Package
         run: |
           VERSION="${GITHUB_SHA::7}" INCLUDE_HOMEBREW_METADATA=1 bash packaging/macos/build-dmg.sh
-          tar -czf eyepiece-pc-darwin-arm64.tar.gz -C dist/eyepiece-pc-*-macos-arm64 Eyepiece.app
+          tar -czf pcdisplay-darwin-arm64.tar.gz -C dist/pcdisplay-*-macos-arm64 PCDisplay.app
       - uses: actions/upload-artifact@v7
         with:
-          path: host/eyepiece-pc-darwin-arm64.tar.gz
+          path: host/pcdisplay-darwin-arm64.tar.gz
           archive: false
 
   release:
@@ -166,4 +166,4 @@ jobs:
       attestations: write
     uses: tinkerglass-org/tinkerglass/.github/workflows/mod-release.yml@eaca3cdd37f34132a803dfb873d4bb1f5f382c15
     with:
-      host-artifacts: eyepiece-pc-*.tar.gz
+      host-artifacts: pcdisplay-*.tar.gz

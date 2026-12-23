@@ -35,7 +35,7 @@ use tower_http::services::ServeDir;
 const CLIENT_QUEUE: usize = 16;
 const REQUEST_QUEUE: usize = 16;
 
-/// Sites that may see whether eyepiece-pc runs (`/api/hello`): tinkerglass's web app, its pull
+/// Sites that may see whether pcdisplay runs (`/api/hello`): tinkerglass's web app, its pull
 /// request previews and its local development server. `EYEPIECE_DISCOVERY_ORIGINS` adds more
 /// (comma-separated origins).
 const DISCOVERY_ORIGINS: &[&str] = &["https://tinkerglass-org.github.io"];
@@ -187,14 +187,14 @@ fn discovery_origin_allowed(origin: &str, extra: &HashSet<String>) -> bool {
 }
 
 /// Discovery for other local tools, chiefly tinkerglass's PC Display panel: tells an allowed site
-/// that eyepiece-pc runs, its version and where its web UI is. Carries nothing else (no token,
+/// that pcdisplay runs, its version and where its web UI is. Carries nothing else (no token,
 /// no settings), and only allowed origins get the CORS header that lets them read it.
 async fn hello(State(app): State<App>, method: axum::http::Method, headers: HeaderMap) -> HttpResponse {
     let mut response = if method == axum::http::Method::OPTIONS {
         StatusCode::NO_CONTENT.into_response()
     } else {
         Json(serde_json::json!({
-            "app": "eyepiece-pc",
+            "app": "pcdisplay",
             "version": env!("CARGO_PKG_VERSION"),
             "url": app.url.as_ref(),
         }))
@@ -215,7 +215,7 @@ async fn hello(State(app): State<App>, method: axum::http::Method, headers: Head
     response
 }
 
-/// A request from eyepiece-pc's own page: the session token in `x-eyepiece-token` (a header other
+/// A request from pcdisplay's own page: the session token in `x-eyepiece-token` (a header other
 /// sites cannot send without a preflight we never answer) and no cross-site origin.
 fn own_page(app: &App, headers: &HeaderMap) -> bool {
     let token_ok = headers
@@ -319,13 +319,13 @@ async fn handle_client(socket: WebSocket, app: App, client: u64) {
                         let mut request = match decode_frame(&data) {
                             Ok(request) => request,
                             Err(error) => {
-                                eprintln!("[eyepiece-pc] WebSocket request: {error}");
+                                eprintln!("[pcdisplay] WebSocket request: {error}");
                                 break;
                             }
                         };
                         if let Some(request::Command::SetPreview(value)) = &request.command {
                             if let Err(error) = preview_changes.begin(&request.id, value.enabled) {
-                                eprintln!("[eyepiece-pc] WebSocket request: {error}");
+                                eprintln!("[pcdisplay] WebSocket request: {error}");
                                 break;
                             }
                             preview = value.enabled;
@@ -336,18 +336,18 @@ async fn handle_client(socket: WebSocket, app: App, client: u64) {
                         }
                         request.id = format!("{prefix}{}", request.id);
                         if app.requests.try_send(ClientInput::Request(client, request)).is_err() {
-                            eprintln!("[eyepiece-pc] WebSocket request queue full or closed");
+                            eprintln!("[pcdisplay] WebSocket request queue full or closed");
                             break;
                         }
                     }
                     Some(Ok(Message::Close(_))) | None => break,
                     Some(Ok(Message::Ping(_))) | Some(Ok(Message::Pong(_))) => {}
                     Some(Ok(_)) => {
-                        eprintln!("[eyepiece-pc] WebSocket requires binary RPC frames");
+                        eprintln!("[pcdisplay] WebSocket requires binary RPC frames");
                         break;
                     }
                     Some(Err(error)) => {
-                        eprintln!("[eyepiece-pc] WebSocket receive: {error}");
+                        eprintln!("[pcdisplay] WebSocket receive: {error}");
                         break;
                     }
                 }
@@ -357,7 +357,7 @@ async fn handle_client(socket: WebSocket, app: App, client: u64) {
                 match event {
                     Ok(event) => event,
                     Err(broadcast::error::RecvError::Lagged(_)) => {
-                        eprintln!("[eyepiece-pc] WebSocket client too slow");
+                        eprintln!("[pcdisplay] WebSocket client too slow");
                         break;
                     }
                     Err(broadcast::error::RecvError::Closed) => break,
@@ -378,13 +378,13 @@ async fn handle_client(socket: WebSocket, app: App, client: u64) {
                         event
                     }
                     Err(broadcast::error::RecvError::Lagged(count)) => {
-                        eprintln!("[eyepiece-pc] WebSocket preview skipped {count} frames");
+                        eprintln!("[pcdisplay] WebSocket preview skipped {count} frames");
                         preview_wait_key = true;
                         if app.requests.try_send(ClientInput::Request(client, Request {
                             id: String::new(),
                             command: Some(request::Command::ForceIdr(wire::ForceIdr {})),
                         })).is_err() {
-                            eprintln!("[eyepiece-pc] cannot request preview keyframe");
+                            eprintln!("[pcdisplay] cannot request preview keyframe");
                         }
                         continue;
                     }
@@ -405,7 +405,7 @@ async fn handle_client(socket: WebSocket, app: App, client: u64) {
         let frame = match encode_frame(event) {
             Ok(frame) => frame,
             Err(error) => {
-                eprintln!("[eyepiece-pc] WebSocket response: {error}");
+                eprintln!("[pcdisplay] WebSocket response: {error}");
                 break;
             }
         };
@@ -417,11 +417,11 @@ async fn handle_client(socket: WebSocket, app: App, client: u64) {
         {
             Ok(Ok(())) => {}
             Ok(Err(error)) => {
-                eprintln!("[eyepiece-pc] WebSocket send: {error}");
+                eprintln!("[pcdisplay] WebSocket send: {error}");
                 break;
             }
             Err(_) => {
-                eprintln!("[eyepiece-pc] WebSocket send timed out");
+                eprintln!("[pcdisplay] WebSocket send timed out");
                 break;
             }
         }
@@ -432,7 +432,7 @@ async fn handle_client(socket: WebSocket, app: App, client: u64) {
         .await
         .is_err()
     {
-        eprintln!("[eyepiece-pc] RPC input closed while disconnecting client");
+        eprintln!("[pcdisplay] RPC input closed while disconnecting client");
     }
 }
 
@@ -584,15 +584,15 @@ pub(super) fn run(startup: Startup, options: WebOptions) -> Result<(), WebError>
         .map_err(|e| format!("create RPC runtime: {e}"))?;
     let listener = match runtime.block_on(tokio::net::TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, port)))) {
         Ok(listener) => listener,
-        // most likely eyepiece-pc runs already (a second double-click): show that one
+        // most likely pcdisplay runs already (a second double-click): show that one
         Err(e) if e.kind() == std::io::ErrorKind::AddrInUse && options.open_browser && !options.start => {
-            eprintln!("[eyepiece-pc] port {port} is in use, eyepiece-pc probably runs already: opening {url}");
+            eprintln!("[pcdisplay] port {port} is in use, pcdisplay probably runs already: opening {url}");
             crate::desktop::open_url(&url)?;
             return Ok(());
         }
         Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
             return Err(format!(
-                "port {port} is in use: another eyepiece-pc already serves {url} (stop it, use --no-web, or set EYEPIECE_PORT)"
+                "port {port} is in use: another pcdisplay already serves {url} (stop it, use --no-web, or set EYEPIECE_PORT)"
             )
             .into());
         }
@@ -659,13 +659,13 @@ pub(super) fn run(startup: Startup, options: WebOptions) -> Result<(), WebError>
         .fallback_service(ServeDir::new(site))
         .layer(middleware::from_fn_with_state(app.clone(), protect))
         .with_state(app);
-    eprintln!("[eyepiece-pc] Web UI: {url}");
+    eprintln!("[pcdisplay] Web UI: {url}");
     if let Ok(path) = super::settings_file() {
-        eprintln!("[eyepiece-pc] settings: {}", path.display());
+        eprintln!("[pcdisplay] settings: {}", path.display());
     }
     if options.open_browser {
         if let Err(e) = crate::desktop::open_url(&url) {
-            eprintln!("[eyepiece-pc] {e}");
+            eprintln!("[pcdisplay] {e}");
         }
     }
     let exit = tray_exit.clone();
@@ -708,7 +708,7 @@ pub(super) fn run(startup: Startup, options: WebOptions) -> Result<(), WebError>
 }
 
 /// The tray icon until Quit (which stops the server) or the server's end. Without an icon (no
-/// tray host, an error) eyepiece-pc keeps running: the web UI has Quit too.
+/// tray host, an error) pcdisplay keeps running: the web UI has Quit too.
 #[cfg(feature = "tray")]
 fn run_tray(
     input: mpsc::Sender<Input>,
@@ -742,18 +742,18 @@ fn run_tray(
         }
     };
     if let Err(e) = crate::tray::run(&act, &mut phase, exit) {
-        eprintln!("[eyepiece-pc] no tray icon ({e}); quit from the web UI");
+        eprintln!("[pcdisplay] no tray icon ({e}); quit from the web UI");
     }
 }
 
 /// The terminal's view of a web UI run: log lines, errors and stream phase changes.
 fn print_event(event: &Response, phase: &mut String) {
     match &event.event {
-        Some(response::Event::Log(log)) => eprintln!("[eyepiece-pc] {}", log.line),
-        Some(response::Event::Error(error)) => eprintln!("[eyepiece-pc] error: {}", error.message),
+        Some(response::Event::Log(log)) => eprintln!("[pcdisplay] {}", log.line),
+        Some(response::Event::Error(error)) => eprintln!("[pcdisplay] error: {}", error.message),
         Some(response::Event::State(state)) if state.phase != *phase => {
             if !phase.is_empty() || state.phase != "idle" {
-                eprintln!("[eyepiece-pc] stream {}", state.phase);
+                eprintln!("[pcdisplay] stream {}", state.phase);
             }
             phase.clone_from(&state.phase);
         }
@@ -775,7 +775,7 @@ fn read_keys(input: mpsc::Sender<Input>, shutdown: Arc<Notify>) {
             }
             "" => continue,
             other => {
-                eprintln!("[eyepiece-pc] unknown key {other:?} (r/i/q)");
+                eprintln!("[pcdisplay] unknown key {other:?} (r/i/q)");
                 continue;
             }
         };

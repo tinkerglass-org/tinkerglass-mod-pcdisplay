@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build an AppImage with eyepiece-pc (Linux x86_64).
+# Build an AppImage with pcdisplay (Linux x86_64).
 #
 #   packaging/linux/build-appimage.sh [--features pipewire]
 #
@@ -16,7 +16,7 @@
 #
 # The host supplies glibc, GPU drivers, libdrm and libpipewire. The AppImage cannot carry file
 # capabilities, so KMS capture (CAP_SYS_ADMIN) does not work from it: use --source pipewire /
-# x11, or a natively installed eyepiece-pc with setcap.
+# x11, or a natively installed pcdisplay with setcap.
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
@@ -30,22 +30,22 @@ if [ ! -f "$WEB/index.html" ]; then
     exit 1
 fi
 
-cargo build --release --locked -p eyepiece-pc "$@"
+cargo build --release --locked -p pcdisplay "$@"
 
 OUT="$TARGET/appimage"
 APPDIR="$OUT/AppDir"
 rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" "$APPDIR/usr/share/icons/hicolor/scalable/apps"
-strip -o "$APPDIR/usr/bin/eyepiece-pc" "$TARGET/release/eyepiece-pc"
-cp "$HERE/eyepiece-pc.desktop" "$APPDIR/usr/share/applications/"
-cp "$HERE/eyepiece-pc.svg" "$APPDIR/usr/share/icons/hicolor/scalable/apps/"
+strip -o "$APPDIR/usr/bin/pcdisplay" "$TARGET/release/pcdisplay"
+cp "$HERE/pcdisplay.desktop" "$APPDIR/usr/share/applications/"
+cp "$HERE/pcdisplay.svg" "$APPDIR/usr/share/icons/hicolor/scalable/apps/"
 cp README.md LICENSE "$APPDIR/"
 cp -R "$WEB" "$APPDIR/usr/bin/web"
 
 cat > "$OUT/AppRun" <<'EOF'
 #!/bin/sh
 HERE="$(dirname "$(readlink -f "$0")")"
-exec "$HERE/usr/bin/eyepiece-pc" "$@"
+exec "$HERE/usr/bin/pcdisplay" "$@"
 EOF
 chmod +x "$OUT/AppRun"
 
@@ -54,8 +54,8 @@ if [ -z "$LD" ]; then
     LD="$(command -v linuxdeploy || command -v linuxdeploy-x86_64.AppImage || true)"
 fi
 if [ -z "$LD" ]; then
-    ln -sf usr/share/applications/eyepiece-pc.desktop "$APPDIR/eyepiece-pc.desktop"
-    ln -sf usr/share/icons/hicolor/scalable/apps/eyepiece-pc.svg "$APPDIR/eyepiece-pc.svg"
+    ln -sf usr/share/applications/pcdisplay.desktop "$APPDIR/pcdisplay.desktop"
+    ln -sf usr/share/icons/hicolor/scalable/apps/pcdisplay.svg "$APPDIR/pcdisplay.svg"
     cp "$OUT/AppRun" "$APPDIR/AppRun"
     echo "AppDir ready: $APPDIR (linuxdeploy not found, no AppImage built; set LINUXDEPLOY)" >&2
     exit 3
@@ -64,12 +64,12 @@ fi
 cd "$OUT"
 VERSION="${VERSION:-$(git -C "$ROOT" describe --tags --always 2>/dev/null || echo dev)}"
 export VERSION
-export LDAI_OUTPUT="eyepiece-pc-$VERSION-linux-x86_64.AppImage"
+export LDAI_OUTPUT="pcdisplay-$VERSION-linux-x86_64.AppImage"
 export APPIMAGE_EXTRACT_AND_RUN=1
 "$LD" --appdir "$APPDIR" \
-    --executable "$APPDIR/usr/bin/eyepiece-pc" \
-    --desktop-file "$APPDIR/usr/share/applications/eyepiece-pc.desktop" \
-    --icon-file "$APPDIR/usr/share/icons/hicolor/scalable/apps/eyepiece-pc.svg" \
+    --executable "$APPDIR/usr/bin/pcdisplay" \
+    --desktop-file "$APPDIR/usr/share/applications/pcdisplay.desktop" \
+    --icon-file "$APPDIR/usr/share/icons/hicolor/scalable/apps/pcdisplay.svg" \
     --custom-apprun "$OUT/AppRun" \
     --exclude-library 'libva*' --exclude-library 'libvdpau*' --exclude-library 'libOpenCL*' \
     --exclude-library 'libvulkan*' --exclude-library 'libcuda*' --exclude-library 'libnvidia*' \

@@ -13,7 +13,7 @@ export function errorHelp(message: string): ErrorHelp | null {
     return {
       lead: "Close it, then start again:",
       steps: [
-        "a second eyepiece-pc",
+        "a second PC Display",
         "a second tab or window with the tinkerglass web app",
         "a tinkerglass command in a terminal (tg screencast, tg shell)",
         "none of these: replug the goggles",

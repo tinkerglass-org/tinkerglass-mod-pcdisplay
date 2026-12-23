@@ -1,12 +1,12 @@
 [workspace]
 resolver = "2"
-members = ["crates/eyepiece-link", "crates/eyepiece-capture", "crates/eyepiece-av", "crates/eyepiece-pc", "crates/eyepiece-xr"]
+members = ["crates/eyepiece-link", "crates/eyepiece-capture", "crates/eyepiece-av", "crates/pcdisplay", "crates/eyepiece-xr"]
 
 [workspace.package]
 version = "0.5.0"
 edition = "2021"
 license = "AGPL-3.0-or-later"
-repository = "https://github.com/zuim/eyepiece-pc"
+repository = "https://github.com/tinkerglass-org/tinkerglass-mod-pcdisplay"
 
 [profile.release]
 opt-level = 3

@@ -1,6 +1,6 @@
 [package]
-name = "eyepiece-pc"
-description = "PC side of Eyepiece: stream the PC screen to DJI Goggles 3 over USB (library + CLI)"
+name = "pcdisplay"
+description = "PC Display's program for the PC: stream the PC screen to DJI Goggles 3 over USB (library + CLI)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -51,5 +51,5 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["std", 
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSDate", "NSObjCRuntime", "NSRunLoop", "NSString"], optional = true }
 
 [[bin]]
-name = "eyepiece-pc"
-path = "src/bin/eyepiece-pc.rs"
+name = "pcdisplay"
+path = "src/bin/pcdisplay.rs"

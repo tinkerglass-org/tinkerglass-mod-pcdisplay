@@ -1,4 +1,4 @@
-/* The control room's look, on eyepiece-pc's own page and inside tinkerglass's panel, whose other parts it must not touch. */
+/* The control room's look, on pcdisplay's own page and inside tinkerglass's panel, whose other parts it must not touch. */
 :where(.eyepiece) {
   --label-color: #d2dcd7;
   color-scheme: dark;

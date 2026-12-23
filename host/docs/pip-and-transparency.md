@@ -6,10 +6,10 @@ GFX1 plane between the radio video and the DJI GUI. How the pane reaches the gog
 [display composition](goggles/display-composition.md).
 
 ```sh
-eyepiece-pc --pane 960x540+480+270 --color-key 00ff00     # keyed PiP
-eyepiece-pc --alpha source                                  # full panel, source alpha
-eyepiece-pc --color-key 00ff00                              # full panel, keyed
-eyepiece-pc --gui-opacity 50 --pane-opacity 80
+pcdisplay --pane 960x540+480+270 --color-key 00ff00     # keyed PiP
+pcdisplay --alpha source                                  # full panel, source alpha
+pcdisplay --color-key 00ff00                              # full panel, keyed
+pcdisplay --gui-opacity 50 --pane-opacity 80
 ```
 
 ## Pane geometry
@@ -55,7 +55,7 @@ Both apply live from the [web UI](web-ui.md), without restarting the decoder. Se
 
 ## Bridge requirements and reconnecting
 
-- eyepiece-pc starts the bridge with `-1` (it exits with the session); panes need that mode. With `--no-launch`,
+- pcdisplay starts the bridge with `-1` (it exits with the session); panes need that mode. With `--no-launch`,
   start the bridge from More > PC Display, which offers mono panel video only.
 - Nothing is kept across a disconnect: the display is released, and `--reconnect` sets the stream, the pane and
   both opacities up again on the new connection.
