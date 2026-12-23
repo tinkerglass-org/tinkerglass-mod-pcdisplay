@@ -1,8 +1,9 @@
 <script lang="ts">
-  // PC Display panel: stream this computer's screen to the goggles (the app captures it; WebCodecs
+  // PC Display panel: in the desktop app the controls of the program for the PC, which starts with the panel.
+  // In a browser, or without the program: stream this computer's screen to the goggles (the app captures it; WebCodecs
   // H.264/H.265 → the bridge over a link stream, started through the control link),
   // optional head tracking.
-  import { onDestroy } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import type { PanelCapture, PanelClient } from "#tg/panel";
   import { describe, refusal, type AccelPref, type CodecPref, type Selection } from "./encoder.ts";
   import { PoseView } from "./posegfx.ts";
@@ -13,7 +14,7 @@
   import { controlRoomStorage } from "./preferences.ts";
   let { client }: { client: PanelClient } = $props();
 
-  // pcdisplay, in the desktop app
+  // the program, in the desktop app
   let engine = $state.raw<{ socket: Engine; storage: Pick<Storage, "getItem" | "setItem"> } | null>(null);
   let launching = $state(false);
   let engineNote = $state("");
@@ -33,6 +34,8 @@
       launching = false;
     }
   }
+
+  onMount(() => { if (client.launchHost) void startEngine(); });
 
   /** The panel's frame may not use the clipboard API. */
   async function copy(text: string) {
@@ -116,29 +119,29 @@
 {#if engine}
   {@const { socket, storage } = engine}
   <div class="room">
-    <div><button onclick={() => void socket.stop()}>Close pcdisplay</button></div>
+    <div><button onclick={() => void socket.stop()}>Close PC Display</button></div>
     <ControlRoom createClient={(onEvent, onStatus) => new RpcClient(onEvent, onStatus, socket)} {storage} {copy} />
   </div>
+{:else if launching}
+  <p class="small muted" role="status">Starting PC Display…</p>
 {:else}
 <div class="stack tight">
   {#if client.launchHost}
-    <p class="small muted">pcdisplay streams this computer's screen with its own capture and hardware encoders, and gives the head tracking to opentrack.</p>
-    <div><button class="primary" onclick={startEngine} disabled={launching || starting || !!handle}>{launching ? "Starting…" : "Start pcdisplay"}</button></div>
-    {#if engineNote}<div class="small" role="alert">{engineNote}</div>{/if}
-    <p class="small muted">Or stream a screen or window from this page, without another program:</p>
+    {#if engineNote}<div class="note warn small" role="alert"><strong>PC Display is not running.</strong><span>{engineNote}</span></div>{/if}
+    <div><button class="primary" onclick={startEngine} disabled={starting || !!handle}>Start PC Display</button></div>
+    <p class="small muted">Or stream a screen or window from this page, without the program:</p>
   {:else}
-    <p class="small muted">A quick way to try it: streams a screen or window of this computer to the goggles. For daily use (lower latency, any GPU, opentrack output) use this panel in the tinkerglass desktop app, or <code>tg run pcdisplay</code>, which run pcdisplay.</p>
-    <p class="small muted">pcdisplay's web UI is at <code>http://127.0.0.1:4174/</code> when it runs on this computer. Only one of the two can stream at a time.</p>
+    <p class="small muted">A quick way to try it: streams a screen or window of this computer to the goggles. For daily use (lower latency, any GPU, opentrack output) open this panel in the tinkerglass desktop app, or run <code>tg run pcdisplay</code>. Only one of them can stream at a time.</p>
   {/if}
   {#if !capture && !handle}
     <div class="note warn small">
       <strong>Streaming needs a computer.</strong>
-      <span>This browser can't share a screen with a web page (phones can't). Open this page on a computer, or use pcdisplay.</span>
+      <span>This browser can't share a screen with a web page (phones can't). Open this page on a computer.</span>
     </div>
   {:else if !webcodecs && !handle}
     <div class="note warn small">
       <strong>This browser has no WebCodecs video encoder.</strong>
-      <span>Use Chrome or Edge, or pcdisplay.</span>
+      <span>Use Chrome or Edge, or the tinkerglass desktop app.</span>
     </div>
   {:else if !handle}
     <div class="row small">
