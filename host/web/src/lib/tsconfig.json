@@ -1,0 +1,11 @@
+{
+  "$comment": "For the mod's panel, which is built without SvelteKit: the tsconfig.json above needs its generated files.",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true
+  }
+}

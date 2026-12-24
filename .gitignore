@@ -10,3 +10,7 @@ __pycache__/
 *.o
 *.so
 *.zip
+host/target/
+host/web/node_modules/
+host/web/build/
+host/web/.svelte-kit/

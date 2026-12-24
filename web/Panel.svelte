@@ -1,13 +1,52 @@
 <script lang="ts">
-  // PC Display panel: stream this computer's screen to the goggles (the app captures it; WebCodecs
+  // PC Display panel: in the desktop app the controls of the program for the PC, which starts with the panel.
+  // In a browser, or without the program: stream this computer's screen to the goggles (the app captures it; WebCodecs
   // H.264/H.265 → the bridge over a link stream, started through the control link),
   // optional head tracking.
-  import { onDestroy } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import type { PanelCapture, PanelClient } from "#tg/panel";
   import { describe, refusal, type AccelPref, type CodecPref, type Selection } from "./encoder.ts";
   import { PoseView } from "./posegfx.ts";
   import { H, W, measureRefresh, probeEncoders, startStream, type ActualEncoder, type StreamHandle, type StreamStats } from "./stream.ts";
+  import ControlRoom from "../host/web/src/lib/ControlRoom.svelte";
+  import { RpcClient } from "../host/web/src/lib/rpc.ts";
+  import { Engine } from "./engine.ts";
+  import { controlRoomStorage } from "./preferences.ts";
   let { client }: { client: PanelClient } = $props();
+
+  // the program, in the desktop app
+  let engine = $state.raw<{ socket: Engine; storage: Pick<Storage, "getItem" | "setItem"> } | null>(null);
+  let launching = $state(false);
+  let engineNote = $state("");
+  let closed = false;
+
+  async function startEngine() {
+    engineNote = ""; launching = true;
+    try {
+      const storage = await controlRoomStorage(client);
+      const socket = new Engine(await client.launchHost!(["--rpc"]));
+      if (closed) { void socket.stop(); return; }
+      engine = { socket, storage };
+      void socket.ended.then((why) => { engine = null; engineNote = why; });
+    } catch (e) {
+      engineNote = e instanceof Error ? e.message : String(e);
+    } finally {
+      launching = false;
+    }
+  }
+
+  onMount(() => { if (client.launchHost) void startEngine(); });
+
+  /** The panel's frame may not use the clipboard API. */
+  async function copy(text: string) {
+    const area = document.createElement("textarea");
+    area.value = text;
+    document.body.append(area);
+    area.select();
+    const done = document.execCommand("copy");
+    area.remove();
+    if (!done) throw new Error("the browser refused");
+  }
 
   let handle: StreamHandle | null = $state(null);
   let starting = $state(false);
@@ -71,24 +110,38 @@
     }
   }
   const stop = () => handle?.stop("stopped");
-  onDestroy(() => { lifetime.abort(); void handle?.stop("page left"); });
+  onDestroy(() => { closed = true; lifetime.abort(); void handle?.stop("page left"); });
 
   // the capture delivers clearly less than asked for: say where the limit usually is
   const slowCapture = $derived(!!stats && stats.captureFps > 0 && stats.captureFps < fps * 0.9);
 </script>
 
+{#if engine}
+  {@const { socket, storage } = engine}
+  <div class="room">
+    <div><button onclick={() => void socket.stop()}>Close PC Display</button></div>
+    <ControlRoom createClient={(onEvent, onStatus) => new RpcClient(onEvent, onStatus, socket)} {storage} {copy} />
+  </div>
+{:else if launching}
+  <p class="small muted" role="status">Starting PC Display…</p>
+{:else}
 <div class="stack tight">
-  <p class="small muted">A quick way to try it: streams a screen or window of this computer to the goggles. For daily use (lower latency, any GPU, opentrack output) use eyepiece-pc.</p>
-  <p class="small muted">eyepiece-pc's web UI is at <code>http://127.0.0.1:4174/</code> when it runs on this computer. Only one of the two can stream at a time.</p>
+  {#if client.launchHost}
+    {#if engineNote}<div class="note warn small" role="alert"><strong>PC Display is not running.</strong><span>{engineNote}</span></div>{/if}
+    <div><button class="primary" onclick={startEngine} disabled={starting || !!handle}>Start PC Display</button></div>
+    <p class="small muted">Or stream a screen or window from this page, without the program:</p>
+  {:else}
+    <p class="small muted">A quick way to try it: streams a screen or window of this computer to the goggles. For daily use (lower latency, any GPU, opentrack output) open this panel in the tinkerglass desktop app, or run <code>tg run pcdisplay</code>. Only one of them can stream at a time.</p>
+  {/if}
   {#if !capture && !handle}
     <div class="note warn small">
       <strong>Streaming needs a computer.</strong>
-      <span>This browser can't share a screen with a web page (phones can't). Open this page on a computer, or use eyepiece-pc.</span>
+      <span>This browser can't share a screen with a web page (phones can't). Open this page on a computer.</span>
     </div>
   {:else if !webcodecs && !handle}
     <div class="note warn small">
       <strong>This browser has no WebCodecs video encoder.</strong>
-      <span>Use Chrome or Edge, or eyepiece-pc.</span>
+      <span>Use Chrome or Edge, or the tinkerglass desktop app.</span>
     </div>
   {:else if !handle}
     <div class="row small">
@@ -137,8 +190,11 @@
   <canvas bind:this={canvas} width="160" height="120" class:hidden={!head || !handle} aria-label="Head pose"></canvas>
   {#if note}<div class="small muted">{note}</div>{/if}
 </div>
+{/if}
 
 <style>
+  .room { display: grid; gap: 12px; }
+  .room > :global(.eyepiece) { min-width: 0; padding: 0 16px 16px; border-radius: 12px; background: #0c1012; }
   .tight { gap: 8px; }
   label { display: inline-flex; gap: 6px; align-items: center; }
   .hidden { display: none; }

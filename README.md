@@ -23,8 +23,9 @@ the PC has it on, and Back ends a bridge started from the menu. While the UI is
 shown, it gets every button except those two, and those too while its menu, a
 panel or a dialog is open.
 
-PC side: [eyepiece-pc](https://github.com/tinkerglass-org/eyepiece-pc) (desktop capture,
-encoding, opentrack output) or the PC Display panel of the tinkerglass web app.
+PC side: the program `pcdisplay` (desktop capture, encoding, opentrack output; source in [host](host)). The PC Display panel of the
+tinkerglass desktop app starts it and shows its controls; in a terminal it is `tg run pcdisplay [options]`. Both download it
+from this mod's release on first use. In a browser the panel can stream a screen by itself.
 
 Status: tested on firmware 01.00.1600 (menu launch, Back exit, hardware decode,
 head tracking).
@@ -34,7 +35,7 @@ head tracking).
 1. On the goggles: **More → tinkerglass → Mods → PC Display** opens its page; OK on its first row
    (**PC Display**) starts the bridge, which shows a waiting screen until a PC connects. Do this before
    connecting from the PC.
-2. On the PC: the web app's PC Display panel, or `eyepiece-pc` with "Use running bridge"
+2. On the PC: the web app's PC Display panel, or `pcdisplay` with "Use running bridge"
    (`--no-launch`). Without it, both start a session bridge of their own (below).
 3. **Back** exits the bridge and returns to the goggles UI.
 
@@ -42,7 +43,7 @@ A PC disconnect does not end a menu-launched session: the waiting screen comes
 back and another client can connect. Log: `run/pcdisplay/bridge.log` (shown in
 the web app's Logs tab).
 
-PC sessions: the web app's panel and eyepiece-pc start a bridge of their own with `-1` through
+PC sessions: the web app's panel and pcdisplay start a bridge of their own with `-1` through
 the control link (a `Launch`, which core.link turns into core.menu's launch request, so the
 bridge runs as from the menu) and open its stream once core.link answers that it is ready.
 That bridge ends with the session: at the client's `Quit`, when the stream breaks, or when no
@@ -74,10 +75,10 @@ browser sends a captured frame only when the screen changed, at most at its refr
 
 ## Bridge protocol
 
-eyepiece-pc's: protobuf `Envelope` messages behind a 4-byte big-endian length (version 4).
-The schema [eyepiece-rpc.proto](eyepiece-rpc.proto) is a copy of eyepiece-pc's
+pcdisplay's: protobuf `Envelope` messages behind a 4-byte big-endian length (version 4).
+The schema [eyepiece-rpc.proto](eyepiece-rpc.proto) is a copy of pcdisplay's
 `contract/eyepiece-rpc.proto`, which defines it (documentation there: `docs/protocol/bridge.md`);
-`./tg dev proto --from=<eyepiece-pc checkout>` takes a new version and regenerates the nanopb code
+`./tg dev proto --from=<pcdisplay checkout>` takes a new version and regenerates the nanopb code
 in [bridge/gen](bridge/gen), which is committed (`./tg dev build` only needs the NDK; it refuses a
 stale copy). The panel's [web/wire.ts](web/wire.ts) codes the few messages it uses by hand.
 
@@ -100,15 +101,15 @@ any more: it can't start the stream, so it can't leave it running either.
 Without a hub there is no head tracking (the bridge logs why and tries again
 once a second while the PC wants it, so a hub that starts later is picked up).
 That is the case without a session. A bridge started from the ADB shell
-(`eyepiece-pc` deploy) reaches the hub like one started from the menu (sessions
+(`pcdisplay` deploy) reaches the hub like one started from the menu (sessions
 run permissive). We chose this over keeping the bridge's own bus path as a
 fallback: two owners of the MCU switch are what the hub is there to prevent
-(one's stop ends the other's stream), and `eyepiece-pc` needs a running tinkerglass session anyway (for the GUI-hide lease).
+(one's stop ends the other's stream), and `pcdisplay` needs a running tinkerglass session anyway (for the GUI-hide lease).
 
 `pcdisplay_bridge -Z` runs the hub's stopper (`tinkerglass_hub -Z`): it sends the
 MCU attitude stop, unless a hub is running, which owns the stream and stops it
 itself (`tinkerglass_hub -Z -f` sends it anyway). Its output line contains
-`MCU attitude`, as eyepiece-pc's safety stop expects.
+`MCU attitude`, as pcdisplay's safety stop expects.
 
 ## Safety
 
@@ -146,4 +147,18 @@ x86-64 version for protocol tests on the PC:
 ```sh
 mods/pcdisplay/bridge/build.sh [OUTDIR]
 mods/pcdisplay/bridge/build.sh host [OUTDIR]
+```
+
+## The program for the PC
+
+`host/` is the Rust program `pcdisplay`, and in `host/web` its controls, which its own web page and this mod's panel
+(`web/`) share. The panel runs `pcdisplay --rpc` and speaks its protocol over stdin and stdout, so no port is opened. To try
+it from a checkout, with a tinkerglass checkout beside it:
+
+```sh
+pnpm install --ignore-scripts                          # the packages of the panel
+(cd host/web && pnpm install && pnpm build) && (cd host && cargo build --release)
+mkdir -p out/pc/usr/bin && cp host/target/release/pcdisplay out/pc/usr/bin/ && cp -r host/web/build out/pc/usr/bin/web
+tar -czf out/pcdisplay-linux-x64.tar.gz -C out/pc .  # the name and layout mod.json gives for this system
+cd ../tinkerglass && pnpm tg dev host --dir=../tinkerglass-mod-pcdisplay --from=../tinkerglass-mod-pcdisplay/out
 ```

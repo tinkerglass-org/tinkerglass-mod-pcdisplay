@@ -1,0 +1,9 @@
+{
+  "name": "tinkerglass-mod-pcdisplay",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "chart.js": "^4.6.2",
+    "protobufjs": "^7.5.4"
+  }
+}
