@@ -47,3 +47,22 @@ test("USB failure rejects pending records and shutdown discards queued video", a
   await assert.rejects(writer.control(new Uint8Array([4])), /USB disconnected/);
   await writer.close();
 });
+
+test("closing a stalled link cancels queued controls before the next session", async () => {
+  const sent: number[] = [];
+  let release!: () => void;
+  const writer = new StreamWriter(async bytes => {
+    sent.push(bytes[0]);
+    if (bytes[0] === 1) await new Promise<void>(resolve => { release = resolve; });
+  });
+  const active = writer.video(Uint8Array.of(1), true)!;
+  const control = writer.control(Uint8Array.of(2));
+  const queued = writer.video(Uint8Array.of(3), false)!;
+  writer.close();
+  writer.close();
+  release();
+  await assert.rejects(control, /writer closed/);
+  await Promise.all([active, queued]);
+  assert.equal(writer.queuedVideo, 0);
+  assert.deepEqual(sent, [1]);
+});

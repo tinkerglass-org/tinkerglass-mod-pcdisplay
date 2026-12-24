@@ -87,5 +87,7 @@ export class StreamWriter {
   close(): void {
     this.closed = true;
     this.discardVideo();
+    // A timed-out quit can still be queued behind a stalled USB transfer.
+    for (const control of this.queue.splice(0)) control.reject(new Error("video USB writer closed"));
   }
 }

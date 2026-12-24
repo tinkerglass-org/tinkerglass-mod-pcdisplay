@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Run against an isolated bridge started with -N -H -1. */
+/* The reconnect case uses a menu-style bridge that survives a disconnect. */
 #include "wire_test_helpers.h"
+#include "tg_stream.h"
 #include <arpa/inet.h>
 #include <assert.h>
 #include <stdio.h>
@@ -44,20 +45,89 @@ static void shown(int fd, uint64_t pts, uint8_t codec, int key) {
     assert(frame.pts_us == pts);
 }
 
-int main(int argc, char **argv) {
-    assert(argc == 2);
-    int fd = socket(AF_INET, SOCK_STREAM, 0);
+static int connect_client(const char *port, int panes) {
+    int fd = socket(!port ? AF_UNIX : AF_INET, SOCK_STREAM, 0);
     assert(fd >= 0);
     struct timeval timeout = { 10, 0 };
     assert(setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) == 0);
-    struct sockaddr_in addr = { .sin_family = AF_INET, .sin_port = htons((uint16_t)atoi(argv[1])) };
-    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    assert(connect(fd, (struct sockaddr *)&addr, sizeof(addr)) == 0);
+    if (!port) {
+        struct sockaddr_un addr = { .sun_family = AF_UNIX };
+        assert(tg_stream_path("pcdisplay", addr.sun_path, sizeof addr.sun_path) == 0);
+        assert(connect(fd, (struct sockaddr *)&addr, sizeof(addr)) == 0);
+    } else {
+        struct sockaddr_in addr = { .sin_family = AF_INET, .sin_port = htons((uint16_t)atoi(port)) };
+        addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        assert(connect(fd, (struct sockaddr *)&addr, sizeof(addr)) == 0);
+    }
     eyepiece_rpc_v1_Info info = eyepiece_rpc_v1_Info_init_zero;
     test_receive(fd, eyepiece_rpc_v1_Envelope_info_tag, eyepiece_rpc_v1_Info_fields, &info);
     assert(info.version == EP_VERSION);
-    assert(info.flags & eyepiece_rpc_v1_BridgeCapability_CAPABILITY_RECONFIG);
-    assert(info.flags & eyepiece_rpc_v1_BridgeCapability_CAPABILITY_PANE_ALPHA);
+    assert(!!(info.flags & eyepiece_rpc_v1_BridgeCapability_CAPABILITY_RECONFIG) == panes);
+    assert(!!(info.flags & eyepiece_rpc_v1_BridgeCapability_CAPABILITY_PANE_ALPHA) == panes);
+    return fd;
+}
+
+/* A closing bridge may still deliver log records, but no frame or acknowledgement. */
+static void expect_end(int fd) {
+    for (;;) {
+        uint32_t length;
+        ssize_t n = recv(fd, &length, sizeof length, MSG_WAITALL);
+        if (!n) return;
+        assert(n == sizeof length);
+        length = ntohl(length);
+        uint8_t bytes[4200];
+        assert(length && length <= sizeof bytes);
+        test_read_all(fd, bytes, length);
+        eyepiece_rpc_v1_Envelope packet = eyepiece_rpc_v1_Envelope_init_zero;
+        pb_istream_t in = pb_istream_from_buffer(bytes, length);
+        assert(pb_decode(&in, eyepiece_rpc_v1_Envelope_fields, &packet));
+        assert(packet.which_message == eyepiece_rpc_v1_Envelope_log_tag);
+    }
+}
+
+static void reconnect(void) {
+    const eyepiece_rpc_v1_Configure panel = {
+        eyepiece_rpc_v1_Codec_CODEC_H264, eyepiece_rpc_v1_StreamLayout_LAYOUT_MONO, false, {0} };
+    int fd = connect_client(NULL, 0);
+    configure(fd, "1", &panel, EP_CONFIGURE_READY);
+    shown(fd, 100, panel.codec, 1);
+    /* A cable disconnect can split a length prefix. The next client starts from Info. */
+    uint32_t length = htonl(20);
+    test_write_all(fd, &length, 2);
+    close(fd);
+
+    fd = connect_client(NULL, 0);
+    /* A complete header can also leave the bridge waiting for a partial body. */
+    configure(fd, "1", &panel, EP_CONFIGURE_READY);
+    test_write_all(fd, &length, sizeof length);
+    const uint8_t partial[] = { 0x0a, 0x03, '1' };
+    test_write_all(fd, partial, sizeof partial);
+    close(fd);
+
+    fd = connect_client(NULL, 0);
+    video(fd, 101, panel.codec, 1);
+    expect_end(fd);  /* must configure again */
+    close(fd);
+
+    fd = connect_client(NULL, 0);
+    configure(fd, "1", &panel, EP_CONFIGURE_READY);
+    video(fd, 102, panel.codec, 0);
+    shown(fd, 103, panel.codec, 1);
+    eyepiece_rpc_v1_Control quit = eyepiece_rpc_v1_Control_init_zero;
+    quit.operation = eyepiece_rpc_v1_ControlOperation_CONTROL_QUIT;
+    test_send(fd, eyepiece_rpc_v1_Envelope_control_tag, eyepiece_rpc_v1_Control_fields, &quit);
+    expect_end(fd);
+    close(fd);
+    puts("link reconnect passed");
+}
+
+int main(int argc, char **argv) {
+    assert(argc == 1 || argc == 2);
+    if (argc == 2 && !strcmp(argv[1], "reconnect")) {
+        reconnect();
+        return 0;
+    }
+    int fd = connect_client(argc == 1 ? NULL : argv[1], 1);
 
     /* There is no pane to apply opacity to before the first Configure. */
     pane_alpha(fd, "5", 128, 2);

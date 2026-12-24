@@ -10,7 +10,8 @@ SRC="$HERE/.."
 ROOT="$SRC/../../.."
 OUT="${1:-$(mktemp -d)}"
 mkdir -p "$OUT"
-export TG_RUN_DIR="$OUT/run"
+export TG_RUN_ROOT="$(cd "$OUT" && pwd)/run"
+export TG_RUN_DIR="$TG_RUN_ROOT/pcdisplay"
 mkdir -p "$TG_RUN_DIR"
 CC="${HOST_CC:-gcc}"
 INC="-I$SRC -I$SRC/gen -I$ROOT/device/lib/nanopb -I$ROOT/device/sdk"
@@ -29,20 +30,30 @@ $CC $CF $INC "$HERE/packed_alpha_test.c" "$SRC/yuv2bgra.c" $PB -o "$OUT/color-te
 bash "$SRC/build.sh" "$OUT" >/dev/null
 $CC $CF $INC "$HERE/reconfig_protocol_test.c" $PB -o "$OUT/reconfig-test"
 $CC $CF $INC "$HERE/stream_protocol_test.c" $PB -o "$OUT/stream-test"
-for test in reconfig before-configure wrong-codec; do
-  "$OUT/pcdisplay_bridge_host" -N -H -1 -p 0 >"$OUT/bridge.log" 2>&1 &
+for test in reconnect link reconfig before-configure wrong-codec; do
+  args=(-N -H)
+  if [ "$test" != reconnect ]; then
+    args+=(-1)
+    if [ "$test" != link ]; then args+=(-p 0); fi
+  fi
+  "$OUT/pcdisplay_bridge_host" "${args[@]}" >"$OUT/bridge.log" 2>&1 &
   pid=$!
   trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT
   for _ in $(seq 100); do
-    grep -q 'listening on' "$OUT/bridge.log" && break
-    kill -0 "$pid"
+    [ "$(cat "$TG_RUN_DIR/ready" 2>/dev/null)" = "$pid" ] && break
+    kill -0 "$pid" || { cat "$OUT/bridge.log"; exit 1; }
     sleep 0.1
   done
-  grep -q 'listening on' "$OUT/bridge.log" || { cat "$OUT/bridge.log"; exit 1; }
-  port="$(sed -n 's/.*listening on [0-9.]*:\([0-9]*\).*/\1/p' "$OUT/bridge.log")"   # -p 0: the kernel's pick
-  # serving: its pid in the run dir's ready marker (core.link's Launch waits for it)
-  [ "$(cat "$TG_RUN_DIR/ready" 2>/dev/null)" = "$pid" ] || { echo "no ready marker with pid $pid" >&2; exit 1; }
-  if [ "$test" = reconfig ]; then "$OUT/reconfig-test" "$port"; else "$OUT/stream-test" "$port" "$test"; fi
+  [ "$(cat "$TG_RUN_DIR/ready" 2>/dev/null)" = "$pid" ] || { cat "$OUT/bridge.log"; exit 1; }
+  if [ "$test" = reconnect ]; then
+    "$OUT/reconfig-test" reconnect
+  elif [ "$test" = link ]; then
+    "$OUT/reconfig-test"
+  else
+    port="$(sed -n 's/.*listening on [0-9.]*:\([0-9]*\).*/\1/p' "$OUT/bridge.log")"
+    [ -n "$port" ] || { cat "$OUT/bridge.log"; exit 1; }
+    if [ "$test" = reconfig ]; then "$OUT/reconfig-test" "$port"; else "$OUT/stream-test" "$port" "$test"; fi
+  fi
   wait "$pid"
   [ ! -e "$TG_RUN_DIR/ready" ] || { echo "ready marker left after exit" >&2; exit 1; }
   trap - EXIT

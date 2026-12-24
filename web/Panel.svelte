@@ -3,7 +3,7 @@
   // H.264/H.265 → the bridge over a link stream, started through the control link),
   // optional head tracking.
   import { onDestroy } from "svelte";
-  import type { PanelCapture, PanelClient } from "#tg/panel";
+  import type { PanelClient } from "#tg/panel";
   import { describe, refusal, type AccelPref, type CodecPref, type Selection } from "./encoder.ts";
   import { PoseView } from "./posegfx.ts";
   import { H, W, measureRefresh, probeEncoders, startStream, type ActualEncoder, type StreamHandle, type StreamStats } from "./stream.ts";
@@ -50,10 +50,8 @@
 
   async function start() {
     note = ""; starting = true;
-    let shared: PanelCapture | null = null;
     try {
-      shared = await client.capture.start({ fps, width: W, height: H });
-      lifetime.signal.throwIfAborted();
+      const shared = await client.capture.start({ fps, width: W, height: H });
       handle = await startStream({
         client, capture: shared, signal: lifetime.signal, fps, bitrate: mbps * 1e6, codec, accel, headTracking: head,
         onEncoder: (e) => (running = e),
@@ -63,7 +61,6 @@
         onStop: (r) => { note = `stopped: ${r}`; handle = null; stats = null; running = null; pose?.reset(); },
       });
     } catch (e) {
-      void shared?.stop().catch(() => {});
       note = e instanceof Error ? e.message : String(e);
       handle = null; running = null;
     } finally {
