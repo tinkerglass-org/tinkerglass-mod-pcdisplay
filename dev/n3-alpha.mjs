@@ -9,6 +9,8 @@ manifest.platforms = { zv300: "1.0.900" };
 manifest.version += "-n3.alpha.1";
 manifest.maturity = "alpha";
 manifest.default = false;
+// The release screenshots show the Goggles 3 and are not staged below.
+delete manifest.images;
 manifest.name = "PC Display (N3 alpha)";
 manifest.summary = "USB monitor bench test for Goggles N3 firmware 01.00.0900.";
 manifest.description = "Experimental. The bridge can hide the goggles UI while streaming. Keep the aircraft off. Hardware decoding, head tracking and UI recovery remain unverified.";
