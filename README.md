@@ -1,7 +1,7 @@
 # PC Display (`pcdisplay`)
 
-Use the DJI Goggles 3 as a PC monitor over the USB cable, with head tracking
-sent back to the PC. No drone and no Wi-Fi needed.
+Use the DJI Goggles 3 or Goggles N3 as a PC monitor over the USB cable, with head tracking
+sent back to the PC (Goggles 3 only so far). No drone and no Wi-Fi needed.
 
 ```
 PC ──link stream (core.link)──► pcdisplay_bridge ──► VC8000D decode ──► VIDEO0 / GFX1
@@ -27,7 +27,9 @@ PC side: [eyepiece-pc](https://github.com/tinkerglass-org/eyepiece-pc) (desktop 
 encoding, opentrack output) or the PC Display panel of the tinkerglass web app.
 
 Status: tested on firmware 01.00.1600 (menu launch, Back exit, hardware decode,
-head tracking).
+head tracking), and on the Goggles N3 with firmware 01.00.0900 (menu launch, Back exit, hardware
+decode at 60 and 120 fps, `eyepiece-pc` on Linux over ADB; no head tracking, see
+[Goggles N3](#goggles-n3)).
 
 ## Usage
 
@@ -61,6 +63,20 @@ browser sends a captured frame only when the screen changed, at most at its refr
 60 Hz monitor gives 60 fps in the 100 fps mode. Logic and tests: [web/encoder.ts](web/encoder.ts),
 [test/encoder.test.ts](test/encoder.test.ts).
 
+## Goggles N3
+
+SELinux stays enforcing on the Goggles N3, and core.link (`su`) may not connect to the bridge's stream
+socket there. The bridge also listens on the goggles' own 127.0.0.1:42420 instead, for `adb forward`:
+
+1. Start PC Display on the goggles, as above.
+2. On the PC, after every restart of the goggles (it turns ADB off): `tg adb`. After that or a
+   replugged cable: `adb forward tcp:42420 tcp:42420`.
+3. `eyepiece-pc --host 127.0.0.1:42420 --no-launch --codec h264`
+
+This needs an eyepiece-pc with [its PR 19](https://github.com/tinkerglass-org/eyepiece-pc/pull/19): 0.5.0
+refuses a bridge started from the menu. The web app's panel, sessions started by the PC (so also GFX1
+panes) and head tracking do not work there yet.
+
 ## Transport
 
 - **Link stream**: the bridge offers a stream (`device/sdk/tg_stream.h`,
@@ -70,7 +86,8 @@ browser sends a captured frame only when the screen changed, at most at its refr
   (it sends its `Info` at once) and ends at the client's `Quit`, when the stream ends, or when it
   is silent for 5 s. The bridge writes its `ready` marker once it listens, so a launch's answer means the stream
   can be opened.
-- **TCP** only with `-p <port>` (the host tests); there is no `adb forward` path any more.
+- **TCP** on the goggles' 127.0.0.1: on the Goggles N3 for `adb forward` (`adb_port` in
+  [contract.json](contract.json)), elsewhere only with `-p <port>` (the host tests).
 
 ## Bridge protocol
 
@@ -121,7 +138,8 @@ itself (`tinkerglass_hub -Z -f` sends it anyway). Its output line contains
 ## Bridge options
 
 ```
--p PORT      also listen on TCP 127.0.0.1:PORT, for the host tests (0: a free port); without it the link stream only
+-p PORT      also listen on TCP 127.0.0.1:PORT (0: a free port, -1: the link stream only; default 42420 on the
+             Goggles N3, -1 elsewhere)
 -A           listen on all interfaces instead of loopback
 -s WxH       panel size the bridge reports (default 1920x1080)
 -c N         colour-convert threads for alpha panes (default 4)

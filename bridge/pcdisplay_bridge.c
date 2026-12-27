@@ -10,7 +10,8 @@
  * Started from the More menu (tinkerglass core.menu) or by a launch request (the PC app and the
  * web app through the control link, `tg dev open pcdisplay`): the same way, the same binary. Once it
  * listens on its stream socket it writes its pid to $TG_RUN_DIR/ready (core.link answers a Launch
- * then; the PC opens its stream next). A TCP listener (-p) is for host tests only. While a stream is shown it holds
+ * then; the PC opens its stream next). On the Goggles N3 it also listens on 127.0.0.1 for `adb forward`
+ * (contract.json adb_port); elsewhere TCP (-p) is for host tests only. While a stream is shown it holds
  * the GUI-hide lease of core.display. Writes only its run dir ($TG_RUN_DIR, default
  * tinkerglass's run/pcdisplay); never touches partitions, /system or /vendor. The bridge
  * protocol is the one of eyepiece-pc (docs there; schema: eyepiece-rpc.proto next to this mod).
@@ -40,12 +41,13 @@
 #endif
 #include "bridge.h"
 #include "tg_contract.h"
+#include "tg_pcdisplay_contract.h"
 #include "tg_status.h"
 #include "tg_stream.h"
 #include "waiting_h264.h"
 
 /* ---- options ------------------------------------------------------------ */
-static int  opt_port = -1;          /* -p: TCP for host tests; normal use is the link stream only */
+static int  opt_port = TG_PCDISPLAY_ADB_PORT;   /* -p: TCP. -1: the link stream only */
 static int  opt_fb_w = 1920, opt_fb_h = 1080;
 static int  opt_cvt_threads = 4;
 static int  opt_video = 1, opt_headtrack = 1, opt_back = 0, opt_once = 0, opt_mcu_stop = 0;
@@ -186,21 +188,11 @@ void vlog(const char *fmt, ...) {
 /* ---- client socket ------------------------------------------------------- */
 static int g_cfd = -1;
 static int g_ls = -1;
-static int g_cfd_stream;            /* the client is a link stream: writes and reads have deadlines */
 static pthread_mutex_t g_tx_mu = PTHREAD_MUTEX_INITIALIZER;
 
+/* A PC that stops reading fills core.link's or adbd's side: the bridge gives up on it instead of
+ * stalling, which would block Back and SIGTERM too. */
 static int write_all(int fd, const void *p, size_t n) {
-    const uint8_t *b = p;
-    while (n) {
-        ssize_t w = send(fd, b, n, MSG_NOSIGNAL);
-        if (w < 0) { if (errno == EINTR) continue; return -1; }
-        b += w; n -= (size_t)w;
-    }
-    return 0;
-}
-
-/* A PC that stops reading fills core.link's side: the bridge gives up on it instead of stalling. */
-static int write_stream_all(int fd, const void *p, size_t n) {
     const uint8_t *b = p;
     uint64_t deadline = now_us() + 500000;
     while (n) {
@@ -228,23 +220,8 @@ static int write_stream_all(int fd, const void *p, size_t n) {
     return 0;
 }
 
-static int write_client_all(int fd, const void *p, size_t n) {
-    return g_cfd_stream ? write_stream_all(fd, p, n) : write_all(fd, p, n);
-}
-
-static int read_all(int fd, void *p, size_t n) {
-    uint8_t *b = p;
-    while (n) {
-        ssize_t r = recv(fd, b, n, 0);
-        if (r == 0) return -1;
-        if (r < 0) { if (errno == EINTR && !g_exit) continue; return -1; }
-        b += r; n -= (size_t)r;
-    }
-    return 0;
-}
-
 /* The PC pings every second: one that sends nothing for 5 s is gone. */
-static int read_all_stream(int fd, void *p, size_t n) {
+static int read_all(int fd, void *p, size_t n) {
     size_t requested = n;
     uint8_t *b = p;
     uint64_t deadline = now_us() + 5000000;
@@ -291,8 +268,8 @@ static void tx(const eyepiece_rpc_v1_Envelope *message) {
             shutdown(g_cfd, SHUT_RDWR);
         } else {
             uint32_t length = htonl((uint32_t)packet_len);
-            if (write_client_all(g_cfd, &length, sizeof(length)) < 0 ||
-                write_client_all(g_cfd, packet, packet_len) < 0) {
+            if (write_all(g_cfd, &length, sizeof(length)) < 0 ||
+                write_all(g_cfd, packet, packet_len) < 0) {
                 shutdown(g_cfd, SHUT_RDWR);   /* reader notices and cleans up */
             }
         }
@@ -844,7 +821,6 @@ static void serve_client(int fd, int stream) {
     if (!stream) setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
     pthread_mutex_lock(&g_tx_mu);
     g_cfd = fd;
-    g_cfd_stream = stream;
     pthread_mutex_unlock(&g_tx_mu);
     pthread_mutex_lock(&g_q_mu);
     g_need_key = 1;
@@ -881,7 +857,7 @@ static void serve_client(int fd, int stream) {
     int configured = 0;              /* this connection has an acknowledged Configure */
     while (!g_exit) {
         uint32_t length_be;
-        int read_result = stream ? read_all_stream(fd, &length_be, sizeof(length_be)) : read_all(fd, &length_be, sizeof(length_be));
+        int read_result = read_all(fd, &length_be, sizeof(length_be));
         if (read_result < 0) break;
         uint32_t length = ntohl(length_be);
         if (!length || length > EP_MAX_PAYLOAD) {
@@ -890,7 +866,7 @@ static void serve_client(int fd, int stream) {
         }
         uint8_t *p = malloc(length);
         if (!p) { vlog("protocol: cannot allocate message buffer"); break; }
-        read_result = stream ? read_all_stream(fd, p, length) : read_all(fd, p, length);
+        read_result = read_all(fd, p, length);
         if (read_result < 0) { free(p); break; }
         eyepiece_rpc_v1_Envelope h;
         ep_bytes_t video, id;
@@ -1024,7 +1000,6 @@ static void serve_client(int fd, int stream) {
     }
     pthread_mutex_lock(&g_tx_mu);
     g_cfd = -1;
-    g_cfd_stream = 0;
     pthread_mutex_unlock(&g_tx_mu);
     close(fd);
     if (opt_headtrack) headtrack_enable(0);   /* only while a PC asks for it */
@@ -1056,8 +1031,8 @@ static void on_crash(int sig) {
 static void usage(const char *a0) {
     fprintf(stderr,
         "usage: %s [options]\n"
-        "  -p PORT     also listen on TCP 127.0.0.1:PORT (host tests; 0 = any free port). Without it\n"
-        "              only the link stream (run/pcdisplay/stream.sock) is served\n"
+        "  -p PORT     also listen on TCP 127.0.0.1:PORT (0 = any free port, -1 = only the link stream,\n"
+        "              run/pcdisplay/stream.sock; default %d)\n"
         "  -A          with -p: listen on all interfaces instead of loopback\n"
         "  -s WxH      panel size the bridge reports (default 1920x1080)\n"
         "  -c N        colour-convert threads for alpha panes (default 4)\n"
@@ -1074,7 +1049,7 @@ static void usage(const char *a0) {
         "  -L R,F,V    decoder start-config knobs: no_reorder (default 1), +0x24, +0x2c (default 0)\n"
         "  -N          null decoder (protocol/latency plumbing test, nothing displayed)\n"
         "  -l FILE     log file (default $TG_RUN_DIR/bridge.log; '-' = none)\n",
-        a0, FIRST_CLIENT_S);
+        a0, TG_PCDISPLAY_ADB_PORT, FIRST_CLIENT_S);
 }
 
 /* One bridge at a time, the newest wins. A second bridge (menu tap while a

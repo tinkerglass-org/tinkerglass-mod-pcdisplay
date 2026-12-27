@@ -27,7 +27,8 @@
     "issues": "https://github.com/tinkerglass-org/tinkerglass-mod-pcdisplay/issues"
   },
   "platforms": {
-    "zv902": "1.0.1600"
+    "zv902": "1.0.1600",
+    "zv300": "1.0.900"
   },
   "requires": {
     "core.display": "^1.0.0",
