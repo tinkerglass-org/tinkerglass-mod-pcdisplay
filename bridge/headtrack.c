@@ -110,7 +110,11 @@ int headtrack_stop_cli(void) {
 #ifdef TG_HOST
     root = getenv("TG_ROOT") ? getenv("TG_ROOT") : "";
 #endif
+#ifdef TG_FLAT   /* the Goggles N3: programs lie in /vendor by their name */
+    snprintf(hub, sizeof hub, "%s%s%s", root, TG_FLAT_PREFIX, strrchr(TG_FILE_HUB, '/') + 1);
+#else
     snprintf(hub, sizeof hub, "%s%s/%s", root, TG_PATH_CURRENT, TG_FILE_HUB);
+#endif
     unsetenv("LD_PRELOAD");   /* the hub must not load the mods meant for dji_glasses */
     execl(hub, "tinkerglass_hub", "-Z", (char *)NULL);
     fprintf(stderr, "[tinkerglass] MCU attitude: no tinkerglass hub at %s (%s); this bridge never starts the stream\n",

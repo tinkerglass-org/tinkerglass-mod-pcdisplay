@@ -134,6 +134,18 @@ test("-Z runs the hub without the LD_PRELOAD it was started with", () => {
   assert.equal(z.status, 0, z.stderr);
 });
 
+test("on the Goggles N3, -Z runs the hub from its flat place in /vendor", { timeout: 60_000 }, () => {
+  const r = makeRoot(), out = join(BIN, "n3");
+  // what the generated tg_contract.h adds for a platform with the flat layout
+  writeFileSync(join(BIN, "n3.h"), '#define TG_FLAT 1\n#define TG_FLAT_PREFIX "/vendor/tg_"\n');
+  writeFileSync(join(BIN, "n3cc"), `#!/bin/sh\nexec "\${N3_CC:-gcc}" -include "${join(BIN, "n3.h")}" "$@"\n`, { mode: 0o755 });
+  execFileSync(join(REPO, "mods/pcdisplay/bridge/build.sh"), [out], { stdio: "ignore", env: { ...process.env, N3_CC: process.env.HOST_CC ?? "", HOST_CC: join(BIN, "n3cc") } });
+  rmSync(join(r.dir, "vendor/tinkerglass"), { recursive: true });
+  symlinkSync(HUB, join(r.dir, "vendor/tg_tinkerglass_hub"));
+  const z = spawnSync(join(out, "pcdisplay_bridge_host"), ["-Z"], { env: r.env, encoding: "utf8" });
+  assert.match(z.stderr, /MCU attitude stop -> imu:2: acknowledged/);
+});
+
 test("without a hub: no head tracking, nothing sent, and -Z says why", { timeout: 60_000 }, async () => {
   const r = makeRoot();
   const { b, port } = await startBridge(r);
