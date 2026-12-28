@@ -10,7 +10,7 @@ permissions:
 jobs:
   build:
     if: github.ref_type != 'tag'
-    uses: tinkerglass-org/tinkerglass/.github/workflows/mod-build.yaml@7cc0e646037b922aa5f21f21cf5d8f6e20b30a10
+    uses: tinkerglass-org/tinkerglass/.github/workflows/mod-build.yaml@a143ce67e6f1c2050f90aa754ac35ca3a37aa143
 
   # pcdisplay for the PC (`host` in mod.json), with its libraries: for a release, or by hand (workflow_dispatch) to try it
   web:
@@ -164,6 +164,6 @@ jobs:
       contents: write
       id-token: write
       attestations: write
-    uses: tinkerglass-org/tinkerglass/.github/workflows/mod-release.yml@7cc0e646037b922aa5f21f21cf5d8f6e20b30a10
+    uses: tinkerglass-org/tinkerglass/.github/workflows/mod-release.yml@a143ce67e6f1c2050f90aa754ac35ca3a37aa143
     with:
       host-artifacts: pcdisplay-*.tar.gz
