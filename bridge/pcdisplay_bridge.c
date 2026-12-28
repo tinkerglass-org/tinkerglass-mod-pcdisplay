@@ -11,8 +11,8 @@
  * web app through the control link, `tg dev open pcdisplay`): the same way, the same binary. Once it
  * listens on its stream socket it writes its pid to $TG_RUN_DIR/ready (core.link answers a Launch
  * then; the PC opens its stream next). On the Goggles N3 it also listens on 127.0.0.1 for `adb forward`
- * (contract.json adb_port); elsewhere TCP (-p) is for host tests only. While a stream is shown it holds
- * the GUI-hide lease of core.display. Writes only its run dir ($TG_RUN_DIR, default
+ * and on the goggles' USB network (contract.json adb_port, usb_addr); elsewhere TCP (-p) is for host
+ * tests only. While a stream is shown it holds the GUI-hide lease of core.display. Writes only its run dir ($TG_RUN_DIR, default
  * tinkerglass's run/pcdisplay); never touches partitions, /system or /vendor. The bridge
  * protocol is the one of eyepiece-pc (docs there; schema: eyepiece-rpc.proto next to this mod).
  * See mods/pcdisplay/README.md.
@@ -48,6 +48,7 @@
 
 /* ---- options ------------------------------------------------------------ */
 static int  opt_port = TG_PCDISPLAY_ADB_PORT;   /* -p: TCP. -1: the link stream only */
+static const char *opt_usb_addr = TG_PCDISPLAY_USB_ADDR;   /* -u: TCP there too. Empty: no */
 static int  opt_fb_w = 1920, opt_fb_h = 1080;
 static int  opt_cvt_threads = 4;
 static int  opt_video = 1, opt_headtrack = 1, opt_back = 0, opt_once = 0, opt_mcu_stop = 0;
@@ -187,7 +188,7 @@ void vlog(const char *fmt, ...) {
 
 /* ---- client socket ------------------------------------------------------- */
 static int g_cfd = -1;
-static int g_ls = -1;
+static int g_ls = -1, g_us = -1;    /* TCP listeners: loopback (or all, -A), and the USB network */
 static pthread_mutex_t g_tx_mu = PTHREAD_MUTEX_INITIALIZER;
 
 /* A PC that stops reading fills core.link's or adbd's side: the bridge gives up on it instead of
@@ -321,6 +322,7 @@ static void *pose_thread(void *arg) {
     while (!g_exit) usleep(4000);
     /* signals may land on any thread: make sure accept()/recv() wake up   */
     if (g_ls >= 0) shutdown(g_ls, SHUT_RDWR);
+    if (g_us >= 0) shutdown(g_us, SHUT_RDWR);
     pthread_mutex_lock(&g_tx_mu);
     if (g_cfd >= 0) shutdown(g_cfd, SHUT_RDWR);
     pthread_mutex_unlock(&g_tx_mu);
@@ -1034,6 +1036,8 @@ static void usage(const char *a0) {
         "  -p PORT     also listen on TCP 127.0.0.1:PORT (0 = any free port, -1 = only the link stream,\n"
         "              run/pcdisplay/stream.sock; default %d)\n"
         "  -A          with -p: listen on all interfaces instead of loopback\n"
+        "  -u ADDR     listen on ADDR too, on the same port (the goggles' USB network; '' = no;\n"
+        "              default '%s')\n"
         "  -s WxH      panel size the bridge reports (default 1920x1080)\n"
         "  -c N        colour-convert threads for alpha panes (default 4)\n"
         "  -V          no video (head tracking only)\n"
@@ -1049,7 +1053,7 @@ static void usage(const char *a0) {
         "  -L R,F,V    decoder start-config knobs: no_reorder (default 1), +0x24, +0x2c (default 0)\n"
         "  -N          null decoder (protocol/latency plumbing test, nothing displayed)\n"
         "  -l FILE     log file (default $TG_RUN_DIR/bridge.log; '-' = none)\n",
-        a0, TG_PCDISPLAY_ADB_PORT, FIRST_CLIENT_S);
+        a0, TG_PCDISPLAY_ADB_PORT, TG_PCDISPLAY_USB_ADDR, FIRST_CLIENT_S);
 }
 
 /* One bridge at a time, the newest wins. A second bridge (menu tap while a
@@ -1108,12 +1112,33 @@ static int take_over(void) {
     return 0;                                    /* fd stays open = lock held */
 }
 
+/* The goggles' USB network, on the port of the loopback listener. The address only exists while a cable is in:
+ * IP_FREEBIND lets the bridge start before that. */
+static int usb_listen(void) {
+    int one = 1, fd = -1;
+    struct sockaddr_in addr = { .sin_family = AF_INET, .sin_port = htons((uint16_t)opt_port) };
+    if (inet_pton(AF_INET, opt_usb_addr, &addr.sin_addr) != 1) errno = EINVAL;
+    else fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd >= 0) {
+        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
+        setsockopt(fd, IPPROTO_IP, IP_FREEBIND, &one, sizeof(one));
+        if (bind(fd, (struct sockaddr *)&addr, sizeof(addr)) == 0 && listen(fd, 1) == 0) {
+            vlog("listening on %s:%d", opt_usb_addr, opt_port);
+            return fd;
+        }
+    }
+    vlog("cannot listen on %s:%d: %s", opt_usb_addr, opt_port, strerror(errno));
+    if (fd >= 0) close(fd);
+    return -1;
+}
+
 int main(int argc, char **argv) {
     int o;
-    while ((o = getopt(argc, argv, "p:As:c:VHb1NF:S:L:O:l:Zh")) != -1) {
+    while ((o = getopt(argc, argv, "p:Au:s:c:VHb1NF:S:L:O:l:Zh")) != -1) {
         switch (o) {
         case 'p': opt_port = atoi(optarg); break;
         case 'A': opt_any_addr = 1; break;
+        case 'u': opt_usb_addr = optarg; break;
         case 's': if (sscanf(optarg, "%dx%d", &opt_fb_w, &opt_fb_h) != 2) { usage(argv[0]); return 2; } break;
         case 'c': opt_cvt_threads = atoi(optarg); break;
         case 'V': opt_video = 0; break;
@@ -1252,14 +1277,17 @@ int main(int argc, char **argv) {
                 ready_write();
             }
         }
+        /* -A has taken the port on every address already */
+        if (*opt_usb_addr && !(opt_any_addr && ls >= 0)) g_us = usb_listen();
+        if (g_us >= 0) ready_write();
     }
 
-    if (TG_PCDISPLAY_ADB_PORT >= 0 && opt_port >= 0 && ls < 0) {
-        vlog("the PC reaches this bridge over TCP only (adb forward); exiting");
+    if (TG_PCDISPLAY_ADB_PORT >= 0 && opt_port >= 0 && ls < 0 && g_us < 0) {
+        vlog("the PC reaches this bridge over TCP only (adb forward, USB network); exiting");
         startup_failed = 1;
         goto shutdown;
     }
-    if (sls < 0 && ls < 0) {
+    if (sls < 0 && ls < 0 && g_us < 0) {
         vlog("neither the link stream nor TCP can be offered; exiting");
         startup_failed = 1;
         goto shutdown;
@@ -1274,10 +1302,11 @@ int main(int argc, char **argv) {
             vlog("no client within %d s; exiting", FIRST_CLIENT_S);
             break;
         }
-        struct pollfd pfds[2];
+        struct pollfd pfds[3];
         nfds_t nfd = 0;
-        int ls_index = -1, sls_index = -1;
+        int ls_index = -1, us_index = -1, sls_index = -1;
         if (ls >= 0) { ls_index = (int)nfd; pfds[nfd++] = (struct pollfd){ .fd = ls, .events = POLLIN }; }
+        if (g_us >= 0) { us_index = (int)nfd; pfds[nfd++] = (struct pollfd){ .fd = g_us, .events = POLLIN }; }
         if (sls >= 0) { sls_index = (int)nfd; pfds[nfd++] = (struct pollfd){ .fd = sls, .events = POLLIN }; }
         int ready = poll(pfds, nfd, 500);       /* the timeout re-checks the first client's deadline */
         if (ready < 0) {
@@ -1287,8 +1316,10 @@ int main(int argc, char **argv) {
         }
         if (ready == 0) continue;
         int stream = sls_index >= 0 && (pfds[sls_index].revents & POLLIN);
-        if (!stream && (ls_index < 0 || !(pfds[ls_index].revents & POLLIN))) continue;
-        int fd = stream ? tg_stream_accept(sls, 0) : accept(ls, NULL, NULL);
+        int tcp = ls_index >= 0 && (pfds[ls_index].revents & POLLIN) ? ls
+                : us_index >= 0 && (pfds[us_index].revents & POLLIN) ? g_us : -1;
+        if (!stream && tcp < 0) continue;
+        int fd = stream ? tg_stream_accept(sls, 0) : accept(tcp, NULL, NULL);
         if (fd < 0) {
             if (errno == EINTR || errno == ETIMEDOUT) continue;
             if (!g_exit) vlog("accept: %s", strerror(errno));
@@ -1309,6 +1340,7 @@ shutdown:
     if (decode_started && g_pane_active) pthread_join(decode_th, NULL);   /* releases GFX1 */
     else if (decode_started) pthread_detach(decode_th);
     if (ls >= 0) close(ls);
+    if (g_us >= 0) close(g_us);
     if (opt_headtrack) headtrack_stop();
     dispout_stereo_off();                /* VOP0 back to the 2D timing */
     restore_arhome();

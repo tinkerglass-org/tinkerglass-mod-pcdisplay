@@ -2,6 +2,8 @@
   "$comment": "PC Display's own values. docs/mods.md \"A mod's own contract\".",
   "pcdisplay": {
     "$comment_adb_port": "TCP port on the goggles' own 127.0.0.1, for `adb forward`. 42420 on the Goggles N3: SELinux stays enforcing there and core.link (su) may not connect to the bridge's stream socket (dji_services). -1: none, the link stream works.",
-    "adb_port": { "zv902": -1, "zv300": 42420 }
+    "adb_port": { "zv902": -1, "zv300": 42420 },
+    "$comment_usb_addr": "The goggles' own address on their USB network (RNDIS, set up by DJI's services), where the same port also listens: a PC on the cable needs no ADB. Empty: not there.",
+    "usb_addr": { "zv902": "", "zv300": "192.168.60.2" }
   }
 }

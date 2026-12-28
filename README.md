@@ -66,15 +66,21 @@ browser sends a captured frame only when the screen changed, at most at its refr
 ## Goggles N3
 
 SELinux stays enforcing on the Goggles N3, and core.link (`su`) may not connect to the bridge's stream
-socket there. The bridge also listens on the goggles' own 127.0.0.1:42420 instead, for `adb forward`:
+socket there. The bridge listens on TCP port 42420 instead, on two of the goggles' own addresses:
+192.168.60.2 on their USB network, and 127.0.0.1 for `adb forward`. Start PC Display on the goggles, as
+above, then either
 
-1. Start PC Display on the goggles, as above.
-2. On the PC, after every restart of the goggles (it turns ADB off): `tg adb`. After that or a
-   replugged cable: `adb forward tcp:42420 tcp:42420`.
-3. `eyepiece-pc --host 127.0.0.1:42420 --no-launch --codec h264`
+- **over the USB network, without ADB:** give the PC's side of it (a network adapter that appears with the
+  goggles) the address 192.168.60.1, mask 255.255.255.252. On Windows once is enough. On Linux, after every
+  replug or restart, with the adapter's name:
+  `sudo ip addr replace 192.168.60.1/30 dev <adapter> && sudo ip link set <adapter> up`
+  (keep NetworkManager off that adapter: its DHCP attempt fails and takes the link down). Then
+  `eyepiece-pc --host 192.168.60.2:42420 --no-launch --codec h264`
+- **over ADB:** after every restart of the goggles (it turns ADB off) `tg adb`. After that or a replugged
+  cable `adb forward tcp:42420 tcp:42420`. Then
+  `eyepiece-pc --host 127.0.0.1:42420 --no-launch --codec h264`
 
-The port has no password: while the forward is set, any program on the PC can use it, but nothing on
-the network can (it is on 127.0.0.1 on both sides).
+The port has no password: while PC Display is open, any program on the PC can use it.
 
 This needs an eyepiece-pc with [its PR 19](https://github.com/tinkerglass-org/eyepiece-pc/pull/19): 0.5.0
 refuses a bridge started from the menu. The web app's panel, sessions started by the PC (so also GFX1
@@ -89,8 +95,8 @@ panes) and head tracking do not work there yet.
   (it sends its `Info` at once) and ends at the client's `Quit`, when the stream ends, or when it
   is silent for 5 s. The bridge writes its `ready` marker once it listens, so a launch's answer means the stream
   can be opened.
-- **TCP** on the goggles' 127.0.0.1: on the Goggles N3 for `adb forward` (`adb_port` in
-  [contract.json](contract.json)), elsewhere only with `-p <port>` (the host tests).
+- **TCP** on the Goggles N3: on 127.0.0.1 for `adb forward` and on the goggles' address on their USB network
+  (`adb_port` and `usb_addr` in [contract.json](contract.json)). Elsewhere only with `-p <port>` (the host tests).
 
 ## Bridge protocol
 
@@ -144,6 +150,7 @@ itself (`tinkerglass_hub -Z -f` sends it anyway). Its output line contains
 -p PORT      also listen on TCP 127.0.0.1:PORT (0: a free port, -1: the link stream only; default 42420 on the
              Goggles N3, -1 elsewhere)
 -A           listen on all interfaces instead of loopback
+-u ADDR      listen on ADDR too, on the same port ('': no; default 192.168.60.2 on the Goggles N3, none elsewhere)
 -s WxH       panel size the bridge reports (default 1920x1080)
 -c N         colour-convert threads for alpha panes (default 4)
 -V           no video (head tracking only)
