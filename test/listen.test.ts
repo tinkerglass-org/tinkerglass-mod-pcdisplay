@@ -1,8 +1,9 @@
 // The host bridge's TCP listener when the kernel refuses a socket: an LD_PRELOAD shim makes
-// socket(AF_INET) fail, and the bridge must name that failure and fall back to the link stream only.
+// socket(AF_INET) fail, and the bridge must name that failure and fall back to the link stream only,
+// or exit where the PC cannot use that (contract.json adb_port, the Goggles N3).
 import assert from "node:assert/strict";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { linuxC } from "../../../host/testing.ts";
@@ -52,4 +53,25 @@ test("a refused socket is reported as such and the bridge stays up for the link 
   rmSync(run, { recursive: true, force: true });
   assert.match(err, /socket: Too many open files \(link stream only\)/);
   assert.doesNotMatch(err, /bind\/listen/);
+});
+
+test("where the PC needs TCP, a refused socket ends the bridge instead of leaving one that says it is ready", { timeout: 60_000 }, async () => {
+  const run = tmpDir("pcd-listen-run-"), out = join(BIN, "n3"), dir = join(run, "pcdisplay");
+  mkdirSync(dir);
+  // the header `tg dev build` generates for a platform with an adb_port, in place of the committed one
+  writeFileSync(join(BIN, "n3.h"), "#define TG_PCDISPLAY_CONTRACT_H\n#define TG_PCDISPLAY_ADB_PORT 42420\n");
+  writeFileSync(join(BIN, "n3cc"), `#!/bin/sh\nexec "\${N3_CC:-gcc}" -include "${join(BIN, "n3.h")}" "$@"\n`, { mode: 0o755 });
+  execFileSync(join(REPO, "mods/pcdisplay/bridge/build.sh"), [out], { stdio: "ignore", env: { ...process.env, N3_CC: process.env.HOST_CC ?? "", HOST_CC: join(BIN, "n3cc") } });
+  const b = spawn(join(out, "pcdisplay_bridge_host"), ["-V", "-l", "-"], {
+    env: { ...process.env, LD_PRELOAD: SHIM, TG_RUN_ROOT: run, TG_RUN_DIR: dir },
+    stdio: ["ignore", "ignore", "pipe"],
+  });
+  procs.push(b);
+  let err = "";
+  b.stderr!.on("data", (d: Buffer) => { err += d.toString(); });
+  const code = await new Promise((r) => b.once("close", r));
+  assert.equal(code, 1, err);
+  assert.match(err, /over TCP only \(adb forward\); exiting/);
+  assert.equal(existsSync(join(dir, "ready")), false);
+  rmSync(run, { recursive: true, force: true });
 });

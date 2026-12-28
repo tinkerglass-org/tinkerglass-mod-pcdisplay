@@ -1254,6 +1254,11 @@ int main(int argc, char **argv) {
         }
     }
 
+    if (TG_PCDISPLAY_ADB_PORT >= 0 && opt_port >= 0 && ls < 0) {
+        vlog("the PC reaches this bridge over TCP only (adb forward); exiting");
+        startup_failed = 1;
+        goto shutdown;
+    }
     if (sls < 0 && ls < 0) {
         vlog("neither the link stream nor TCP can be offered; exiting");
         startup_failed = 1;

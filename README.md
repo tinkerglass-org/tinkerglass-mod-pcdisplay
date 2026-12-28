@@ -73,6 +73,9 @@ socket there. The bridge also listens on the goggles' own 127.0.0.1:42420 instea
    replugged cable: `adb forward tcp:42420 tcp:42420`.
 3. `eyepiece-pc --host 127.0.0.1:42420 --no-launch --codec h264`
 
+The port has no password: while the forward is set, any program on the PC can use it, but nothing on
+the network can (it is on 127.0.0.1 on both sides).
+
 This needs an eyepiece-pc with [its PR 19](https://github.com/tinkerglass-org/eyepiece-pc/pull/19): 0.5.0
 refuses a bridge started from the menu. The web app's panel, sessions started by the PC (so also GFX1
 panes) and head tracking do not work there yet.
