@@ -41,6 +41,10 @@ pcdisplay --serial <serial>                       # one of several connected gog
 pcdisplay --no-launch                             # use a bridge that is already running
 ```
 
+Video files loop at their recorded speed, including variable frame rates. `--fps`
+limits how many frames per second are sent. A 24 fps file still plays at 24 fps
+with `--fps 60`, and a 60 fps file skips frames with `--fps 30`.
+
 By default pcdisplay starts the bridge itself, so there is no need to open PC Display in the goggles'
 menu first (a bridge started there hands over by itself). Over tinkerglass's control link it launches the
 installed PC Display bridge with `-1` plus any `--bridge-args`, then opens the bridge's stream on the same
