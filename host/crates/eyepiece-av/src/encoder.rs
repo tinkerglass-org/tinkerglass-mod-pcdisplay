@@ -488,7 +488,7 @@ impl Encoder {
                     if key && !annexb::has_param_sets(data, hevc) {
                         v.extend_from_slice(&self.param_sets);
                     }
-                    v.extend_from_slice(data);
+                    annexb::push_without_filler(data, hevc, &mut v);
                 } else {
                     // length-prefixed (global-header style) output → Annex-B
                     if key {
