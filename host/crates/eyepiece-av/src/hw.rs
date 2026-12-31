@@ -14,6 +14,18 @@ pub fn hwdevice(kind: AVHWDeviceType, device: Option<&str>) -> Result<BufRef, St
     Ok(BufRef(r))
 }
 
+/// AMD's VAAPI driver (Mesa 24.2 and newer) otherwise leaves the video clock low, and a frame takes up to twice as
+/// long. It reads the variable when a device is opened. A user's own value stays; an empty one turns this off.
+///
+/// # Safety
+/// No other thread may run yet.
+#[cfg(target_os = "linux")]
+pub unsafe fn ask_for_low_latency() {
+    if std::env::var_os("AMD_DEBUG").is_none() {
+        std::env::set_var("AMD_DEBUG", "lowlatencyenc");
+    }
+}
+
 /// DRM fourcc → software pixel format of that layout.
 pub fn fourcc_to_pix(f: u32) -> Option<AVPixelFormat> {
     use cap::*;

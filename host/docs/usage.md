@@ -78,8 +78,11 @@ decode … convert … | queue≤0 dropped 0 | pose … Hz | rtt 0.1 ms | pc: ca
 input, `enc` = encoder in → AU out, `skip` = frames dropped because the encoder was still
 busy, `idr` = forced IDRs.
 
-Environment: `EYEPIECE_FILTER_DOWNLOAD=1` forces the libavfilter `hwdownload` path in the
-converter (debugging).
+Environment:
+
+- `AMD_DEBUG`: on Linux `pcdisplay` sets `lowlatencyenc` unless the variable is set; `AMD_DEBUG=` turns
+  that off.
+- `EYEPIECE_FILTER_DOWNLOAD=1` forces the libavfilter `hwdownload` path in the converter (debugging).
 
 ## Stereo 3D
 
