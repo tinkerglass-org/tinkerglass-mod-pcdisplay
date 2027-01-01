@@ -48,7 +48,7 @@ test("USB failure rejects pending records and shutdown discards queued video", a
   await writer.close();
 });
 
-test("closing a stalled link cancels queued controls before the next session", async () => {
+test("closing a stalled link cancels queued controls before the next session", { timeout: 5000 }, async () => {
   const sent: number[] = [];
   let release!: () => void;
   const writer = new StreamWriter(async bytes => {
@@ -60,8 +60,9 @@ test("closing a stalled link cancels queued controls before the next session", a
   const queued = writer.video(Uint8Array.of(3), false)!;
   writer.close();
   writer.close();
-  release();
+  // the write is still stalled: the control must not wait for it
   await assert.rejects(control, /writer closed/);
+  release();
   await Promise.all([active, queued]);
   assert.equal(writer.queuedVideo, 0);
   assert.deepEqual(sent, [1]);

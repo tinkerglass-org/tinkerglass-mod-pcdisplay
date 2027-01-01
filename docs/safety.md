@@ -22,9 +22,17 @@ suite passed with a null decoder. Browser fixtures checked USB loss during
 negotiation, closing the panel while selecting a screen and a failed stream
 close during cancellation. They check capture release and error reporting.
 
-## Hardware checks pending
+## Hardware checks
 
-No N3 video or head tracking was tested. Verify a static image, then motion,
-then head tracking separately. Confirm the capture indicator clears, the
-stock UI returns and buttons work after normal stop and after a cable
-disconnect. Stop testing if the display stays blank or controls fail.
+Tested on a Goggles N3 with firmware 01.00.1500, with a browser tab shared
+from Chromium on Linux and the software H.264 encoder. The cable was pulled
+three times during a session, one of them about 3 s after it started. Each
+time the bridge ended and the stock UI came back within about half a second,
+and a new stream started after the goggles were connected again. Head
+tracking and hardware decode on this firmware were tested separately (see the
+README).
+
+Still pending on hardware: a cable pulled before the bridge has answered the
+panel (only the host tests cover it), and whether the browser's capture
+indicator clears after a disconnect. Stop testing if the display stays blank
+or controls fail.
