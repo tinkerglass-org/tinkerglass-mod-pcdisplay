@@ -437,6 +437,11 @@ fn load(path: &Path, schema: &Schema) -> Result<Saved, String> {
             if saved.args.host.as_deref().is_some_and(|h| !h.contains(':')) {
                 saved.args.host = None;
             }
+            // the default of older versions, saved with everything else; today's default is another
+            // card only where card0 is missing or has no display
+            if saved.args.kms_device == "/dev/dri/card0" {
+                saved.args.kms_device = Args::default().kms_device;
+            }
             validate_args(&saved.args, schema)?;
             Ok(saved)
         }
@@ -1691,6 +1696,12 @@ mod tests {
         let migrated = load(&path, &schema).unwrap();
         assert_eq!(migrated.args.host, None);
         assert!(migrated.args.no_launch, "no_deploy is no_launch now");
+        // the old fixed card follows the computer, another choice stays
+        for (stored, expected) in [("/dev/dri/card0", Args::default().kms_device), ("/dev/dri/card7", "/dev/dri/card7".into())] {
+            old["args"]["kms_device"] = stored.into();
+            std::fs::write(&path, serde_json::to_vec(&old).unwrap()).unwrap();
+            assert_eq!(load(&path, &schema).unwrap().args.kms_device, expected);
+        }
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;

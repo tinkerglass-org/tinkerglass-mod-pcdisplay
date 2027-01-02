@@ -444,6 +444,30 @@ fn explain_app() {
     let _ = std::process::Command::new("osascript").args(["-e", &script]).status();
 }
 
+/// An AppImage opened from a file manager: no options and no terminal, so neither the error (KMS needs a capability
+/// an AppImage cannot carry) nor a way to stop would be seen. The desktop entry and a terminal have both.
+#[cfg(any(target_os = "linux", test))]
+fn opened_as_appimage(appimage: bool, options: usize, terminal: bool) -> bool {
+    appimage && options == 0 && !terminal
+}
+
+#[cfg(target_os = "linux")]
+fn explain_appimage() {
+    const TEXT: &str = "PC Display is started from the tinkerglass app: open its PC Display panel.\n\n\
+        In a terminal, run this file with: --source pipewire --cursor";
+    eprintln!("{TEXT}");
+    // whichever of them the desktop has
+    for (tool, args) in [
+        ("zenity", &["--info", "--title=PC Display", "--text", TEXT][..]),
+        ("kdialog", &["--title", "PC Display", "--msgbox", TEXT]),
+        ("notify-send", &["PC Display", TEXT]),
+    ] {
+        if std::process::Command::new(tool).args(args).status().is_ok() {
+            return;
+        }
+    }
+}
+
 /// The `pcdisplay` binary.
 pub fn main() {
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--rpc")) {
@@ -459,6 +483,15 @@ pub fn main() {
         let options = std::env::args_os().skip(1).filter(|a| !a.to_string_lossy().starts_with("-psn_")).count();
         if std::env::current_exe().is_ok_and(|exe| opened_as_app(&exe, options, unsafe { libc::getppid() })) {
             explain_app();
+            return;
+        }
+    }
+    #[cfg(target_os = "linux")]
+    {
+        use std::io::IsTerminal;
+        let terminal = std::io::stdin().is_terminal() || std::io::stderr().is_terminal();
+        if opened_as_appimage(std::env::var_os("APPIMAGE").is_some(), std::env::args_os().skip(1).count(), terminal) {
+            explain_appimage();
             return;
         }
     }
@@ -729,6 +762,14 @@ mod tests {
         assert!(!opened_as_app(app, 1, 1));      // pcdisplay --rpc
         assert!(!opened_as_app(app, 0, 4321));   // tg run, a terminal, a script
         assert!(!opened_as_app(std::path::Path::new("/usr/local/bin/pcdisplay"), 0, 1));
+    }
+
+    #[test]
+    fn only_an_appimage_opened_without_options_or_terminal_explains_itself() {
+        assert!(opened_as_appimage(true, 0, false));
+        assert!(!opened_as_appimage(true, 3, false));    // the desktop entry's options
+        assert!(!opened_as_appimage(true, 0, true));
+        assert!(!opened_as_appimage(false, 0, false));   // tg run, a script
     }
 
     #[test]
