@@ -12,26 +12,6 @@ jobs:
     if: github.ref_type != 'tag'
     uses: tinkerglass-org/tinkerglass/.github/workflows/mod-build.yaml@7cc0e646037b922aa5f21f21cf5d8f6e20b30a10
 
-  linux-test:
-    runs-on: ubuntu-24.04
-    defaults:
-      run:
-        working-directory: host
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config clang libclang-dev \
-            libavcodec-dev libavfilter-dev libavformat-dev libavutil-dev \
-            libpipewire-0.3-dev libspa-0.2-dev libdrm-dev
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: host
-      - run: cargo test --release --locked
-
   # pcdisplay for the PC (`host` in mod.json), with its libraries: for a release, or by hand (workflow_dispatch) to try it
   web:
     if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
@@ -99,6 +79,11 @@ jobs:
           export FFMPEG_INCLUDE_DIR="$RUNNER_TEMP/ffmpeg/include" FFMPEG_LIB_DIR="$RUNNER_TEMP/ffmpeg/lib"
           (export LD_LIBRARY_PATH="$RUNNER_TEMP/ffmpeg/lib"; packaging/linux/build-appimage.sh)
           tar -czf pcdisplay-linux-x64.tar.gz -C target/appimage/AppDir .
+      - name: Test
+        run: |
+          export FFMPEG_INCLUDE_DIR="$RUNNER_TEMP/ffmpeg/include" FFMPEG_LIB_DIR="$RUNNER_TEMP/ffmpeg/lib"
+          export LD_LIBRARY_PATH="$RUNNER_TEMP/ffmpeg/lib"
+          cargo test --release --locked
       - name: It runs without this machine's FFmpeg
         run: |
           mkdir "$RUNNER_TEMP/try" && tar -xzf pcdisplay-linux-x64.tar.gz -C "$RUNNER_TEMP/try"
@@ -179,7 +164,7 @@ jobs:
 
   release:
     if: github.event_name == 'push' && github.ref_type == 'tag'
-    needs: [linux, linux-test, windows, macos]
+    needs: [linux, windows, macos]
     permissions:
       contents: write
       id-token: write
