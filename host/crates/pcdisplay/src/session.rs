@@ -327,7 +327,7 @@ fn configure_link(l: &Link, cfg: &Config, enc: &EncoderConfig, flags: u32) -> Re
         return Ok(());
     }
     if cfg.stereo && flags & proto::EP_INFO_STEREO == 0 {
-        return Err("these goggles cannot show stereo now: it needs a screen for each eye (the Goggles N3 has one), and a bridge started from the goggles' menu shows mono only".into());
+        return Err("these goggles cannot show stereo now: stereo needs a screen for each eye (the Goggles N3 has only one), and a bridge started from the goggles' menu is mono only".into());
     }
     l.configure(stream_config(cfg, enc.codec.wire()), Duration::from_secs(5))
         .map_err(|e| format!("stream configuration: {e}"))?;

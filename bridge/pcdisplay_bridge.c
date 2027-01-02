@@ -39,6 +39,7 @@
 #include <sys/system_properties.h>
 #endif
 #include "bridge.h"
+#include "../gen/tg_pcdisplay_contract.h"
 #include "tg_contract.h"
 #include "tg_status.h"
 #include "tg_stream.h"
@@ -798,7 +799,7 @@ static int pane_active_now(void) {
 
 /* Side by side needs a screen for each eye. The Goggles N3 has one: its display HAL takes the 3D
  * timing and both halves without an error, frames count as shown, and the screen stays black. */
-static int two_screens(void) { return strcmp(TG_PLATFORM, "zv300") != 0; }
+static int two_screens(void) { return TG_BRIDGE_SCREENS == 2; }
 
 /* Validate a Configure, take what a new GFX1 session needs, and have the decoder thread
  * apply it. Anything but READY or FAILED leaves the active stream as it was. */
