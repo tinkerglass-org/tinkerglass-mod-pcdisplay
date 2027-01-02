@@ -4,26 +4,32 @@ import type { PanelClient } from "#tg/panel";
 import { PREFERENCES_KEY as KEY } from "../host/web/src/lib/ui-preferences.ts";
 import type { AccelPref, CodecPref } from "./encoder.ts";
 
-/** What the browser's own stream encodes with, as last chosen. */
-export interface EncoderChoice { codec: CodecPref; accel: AccelPref }
-const ENCODER_KEY = "browser-encoder";
-const CODECS: readonly string[] = ["auto", "h264", "hevc"] satisfies CodecPref[];
-const ACCELS: readonly string[] = ["auto", "hardware", "software"] satisfies AccelPref[];
+/** The choices for the browser's own stream, as last made in the panel. */
+export interface StreamChoices { fps: number; mbps: number; codec: CodecPref; accel: AccelPref }
+/** What the panel offers: its menus are made of these, and a stored value must be one of them. */
+export const FPS: readonly number[] = [60, 100];
+export const MBPS: readonly number[] = [10, 20, 40];
+const STREAM_KEY = "browser-stream";
+const CODECS: readonly CodecPref[] = ["auto", "h264", "hevc"];
+const ACCELS: readonly AccelPref[] = ["auto", "hardware", "software"];
 
-/** The last choice; `fallback` for what was never chosen or is not known any more. */
-export async function loadEncoder(client: Pick<PanelClient, "getPreference">, fallback: EncoderChoice): Promise<EncoderChoice> {
+/** The last choices; `fallback` for each that was never made or is not offered any more. */
+export async function loadChoices(client: Pick<PanelClient, "getPreference">, fallback: StreamChoices): Promise<StreamChoices> {
   try {
-    const stored = JSON.parse(await client.getPreference(ENCODER_KEY) ?? "{}") as Partial<EncoderChoice> | null;
+    const stored = JSON.parse(await client.getPreference(STREAM_KEY) ?? "{}") as Partial<Record<keyof StreamChoices, unknown>> | null;
+    const pick = <T>(offered: readonly T[], value: unknown, other: T): T => offered.find((o) => o === value) ?? other;
     return {
-      codec: CODECS.includes(stored?.codec as string) ? stored!.codec! : fallback.codec,
-      accel: ACCELS.includes(stored?.accel as string) ? stored!.accel! : fallback.accel,
+      fps: pick(FPS, stored?.fps, fallback.fps),
+      mbps: pick(MBPS, stored?.mbps, fallback.mbps),
+      codec: pick(CODECS, stored?.codec, fallback.codec),
+      accel: pick(ACCELS, stored?.accel, fallback.accel),
     };
   } catch { return fallback; }
 }
 
-export function saveEncoder(client: Pick<PanelClient, "setPreference">, { codec, accel }: EncoderChoice): void {
-  client.setPreference(ENCODER_KEY, JSON.stringify({ codec, accel }))
-    .catch((e: Error) => console.warn(`pcdisplay: encoder choice not kept: ${e.message}`));
+export function saveChoices(client: Pick<PanelClient, "setPreference">, choices: StreamChoices): void {
+  client.setPreference(STREAM_KEY, JSON.stringify(choices))
+    .catch((e: Error) => console.warn(`pcdisplay: stream choices not kept: ${e.message}`));
 }
 
 export async function controlRoomStorage(client: Pick<PanelClient, "getPreference" | "setPreference">): Promise<Pick<Storage, "getItem" | "setItem">> {
