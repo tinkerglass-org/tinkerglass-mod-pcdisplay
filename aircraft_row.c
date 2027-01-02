@@ -1,6 +1,6 @@
 /*
- * pcdisplay — the PC Display row in the stock Select Aircraft menu (Goggles 3, fw 01.00.1600;
- * the class map is in mods/analog/RE-aircraft-switch.md).
+ * pcdisplay — the PC Display row in the stock Select Aircraft menu (Goggles 3, fw 01.00.1600,
+ * and Goggles N3, 01.00.1500, where the offsets below are the same; the class map is in mods/analog/RE-aircraft-switch.md).
  *
  * The list's menu data source answers Size and At(row); a press reaches the radio group's setter
  * OnSetToSetUavType(index), and the dialog's Switch button commits the pending row in onCommit. All
@@ -21,7 +21,6 @@
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
-#include <dlfcn.h>
 #include <fcntl.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -83,8 +82,10 @@ static unsigned char g_icon[TILE_W * TILE_H * 4];
 static int g_icon_ok;
 
 /* The wrappers are preloaded into dji_glasses' children too, where nothing ran: resolve the next
- * definition lazily. */
-#define REAL(var, name) (var ? var : (var = (__typeof__(var))dlsym(RTLD_NEXT, name)))
+ * definition lazily. Not with dlsym: the Goggles N3 loads the UI library RTLD_LOCAL, out of its reach,
+ * and the list would be empty. The anchor must lie in this library: the address of an exported wrapper
+ * is the first definition loaded, which may be another module's. */
+#define REAL(var, name) (var ? var : (var = (__typeof__(var))tg_sym_next(name, (const void *)&g_active)))
 
 static uint64_t xy(int x, int y) { return (uint32_t)x | (uint64_t)(uint32_t)y << 32; }
 
