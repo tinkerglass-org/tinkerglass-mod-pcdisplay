@@ -11,7 +11,7 @@
   import ControlRoom from "../host/web/src/lib/ControlRoom.svelte";
   import { RpcClient } from "../host/web/src/lib/rpc.ts";
   import { Engine } from "./engine.ts";
-  import { controlRoomStorage } from "./preferences.ts";
+  import { controlRoomStorage, FPS, loadChoices, MBPS, saveChoices } from "./preferences.ts";
   let { client }: { client: PanelClient } = $props();
 
   // the program, in the desktop app
@@ -55,6 +55,10 @@
   // an explicit codec or encoder is used or refused; only Auto falls back (and says what it took)
   let codec = $state<CodecPref>("auto");
   let accel = $state<AccelPref>("hardware");
+  // the last choices come from the app; until then nothing is asked of an encoder that may not be the one wanted
+  let restored = $state(false);
+  onMount(async () => { ({ fps, mbps, codec, accel } = await loadChoices(client, { fps, mbps, codec, accel })); restored = true; });
+  const remember = () => saveChoices(client, { fps, mbps, codec, accel });
   let head = $state(false);
   let stats = $state<StreamStats | null>(null);
   let running = $state<ActualEncoder | null>(null);
@@ -75,7 +79,7 @@
   $effect(() => {
     const w = want;
     probe = undefined;
-    if (!webcodecs) return;
+    if (!webcodecs || !restored) return;
     let current = true;
     probeEncoders(w.fps, w.bitrate, w.codec, w.accel).then((s) => { if (current) probe = s; });
     return () => { current = false; };
@@ -142,10 +146,10 @@
     </div>
   {:else if !handle}
     <div class="row small">
-      <label>fps <select id="pc-fps" bind:value={fps} disabled={starting}><option value={60}>60</option><option value={100}>100</option></select></label>
-      <label>Mbit/s <select id="pc-mbps" bind:value={mbps} disabled={starting}><option value={10}>10</option><option value={20}>20</option><option value={40}>40</option></select></label>
-      <label>codec <select id="pc-codec" bind:value={codec} disabled={starting}><option value="auto">Auto (H.265, else H.264)</option><option value="h264">H.264</option><option value="hevc">H.265</option></select></label>
-      <label>encoder <select id="pc-accel" bind:value={accel} disabled={starting}><option value="auto">Auto (hardware, else software)</option><option value="hardware">Hardware</option><option value="software">Software</option></select></label>
+      <label>fps <select id="pc-fps" bind:value={fps} onchange={remember} disabled={starting || !restored}>{#each FPS as n (n)}<option value={n}>{n}</option>{/each}</select></label>
+      <label>Mbit/s <select id="pc-mbps" bind:value={mbps} onchange={remember} disabled={starting || !restored}>{#each MBPS as n (n)}<option value={n}>{n}</option>{/each}</select></label>
+      <label>codec <select id="pc-codec" bind:value={codec} onchange={remember} disabled={starting || !restored}><option value="auto">Auto (H.265, else H.264)</option><option value="h264">H.264</option><option value="hevc">H.265</option></select></label>
+      <label>encoder <select id="pc-accel" bind:value={accel} onchange={remember} disabled={starting || !restored}><option value="auto">Auto (hardware, else software)</option><option value="hardware">Hardware</option><option value="software">Software</option></select></label>
       <label class="check"><input type="checkbox" id="pc-head" bind:checked={head} disabled={starting} /> head tracking</label>
     </div>
     {#if probe === undefined}
