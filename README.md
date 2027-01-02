@@ -16,8 +16,8 @@ out on the VIDEO0 plane below the UI, and streams the head orientation back on
 the same connection; it gets that from tinkerglass's hub (`core.hub`), which owns the
 MCU's attitude stream. While it runs it holds the GUI lease of `core.display`:
 the UI is hidden, or shown at the PC's GUI opacity over the picture; if the
-bridge dies, the lease goes with it and the UI is back. The mod hooks nothing in
-`dji_glasses`.
+bridge dies, the lease goes with it and the UI is back. In `dji_glasses`
+the mod only wraps the four functions of the Select Aircraft list that its row needs.
 
 Buttons: while the UI is hidden it gets none. OK recenters head tracking while
 the PC has it on, and Back ends a bridge started from the menu. While the UI is
@@ -28,8 +28,8 @@ PC side: the program `pcdisplay` (desktop capture, encoding, opentrack output; s
 tinkerglass desktop app starts it and shows its controls; in a terminal it is `tg run pcdisplay [options]`. Both download it
 from this mod's release on first use. In a browser the panel can stream a screen by itself.
 
-Status: tested on the Goggles 3 with firmware 01.00.1600 and on the Goggles N3 with 01.00.1500 (menu
-launch, Back exit, hardware decode, head tracking).
+Status: tested on the Goggles 3 with firmware 01.00.1600 and on the Goggles N3 with 01.00.1500 (launch from the menu
+and from Select Aircraft, Back exit, hardware decode, head tracking).
 
 ## Usage
 
