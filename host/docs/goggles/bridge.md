@@ -32,7 +32,7 @@ listed under tinkerglass differences and win where they disagree.
 
 ## Requirements
 
-- tinkerglass with control protocol 2 installed on the goggles with the **PC Display** mod 0.6.0 or newer, its
+- tinkerglass with control protocol 2 installed on the goggles with the **PC Display** mod 0.10.0 or newer, its
   mods running and the goggles in tinkerglass's USB mode (install and start steps are in the tinkerglass
   documentation).
 - The PC side, **pcdisplay** 0.5.0 or newer (this repository). No `adb`.

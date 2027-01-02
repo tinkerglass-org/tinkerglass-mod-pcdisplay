@@ -9,10 +9,11 @@ no `adb` path: the bridge listens on TCP only with `-p` (host tests, `--host`).
 ## Requirements
 
 pcdisplay speaks exactly one control protocol, and the goggles must speak the same one: pcdisplay 0.5.0
-needs tinkerglass with control protocol 2 (the release after 0.4.0) and PC Display 0.6.0 or newer. Older goggles
+needs tinkerglass with control protocol 2 (the release after 0.4.0) and PC Display 0.10.0 or newer. Older goggles
 answer the Hello with their older protocol and pcdisplay says "update tinkerglass on the goggles" (the
-tinkerglass web app installs the update over ADB); goggles with a newer protocol get "update pcdisplay". An
-older PC Display does not offer the stream, and opening it fails with a message naming 0.6.0.
+tinkerglass web app installs the update over ADB); goggles with a newer protocol get "update pcdisplay".
+PC Display before 0.6.0 does not offer the stream, and opening it fails with a message naming 0.10.0; 0.6.0 to 0.9.1
+offer it with an older bridge protocol, which pcdisplay refuses.
 
 ## The link interfaces
 

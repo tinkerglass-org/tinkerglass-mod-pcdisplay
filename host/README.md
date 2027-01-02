@@ -32,7 +32,7 @@ panel's RPC.
 
 ## Requirements
 
-pcdisplay 0.5.0 needs tinkerglass with control protocol 2 (the release after 0.4.0) and its PC Display mod 0.6.0
+pcdisplay 0.5.0 needs tinkerglass with control protocol 2 (the release after 0.4.0) and its PC Display mod 0.10.0
 or newer on the goggles, in tinkerglass's USB mode. Older goggles get "update tinkerglass on the goggles". Later
 tinkerglass releases on control protocol 2 keep working; only a newer control protocol needs a newer pcdisplay
 ("update pcdisplay"). See [transports](docs/transports.md).
