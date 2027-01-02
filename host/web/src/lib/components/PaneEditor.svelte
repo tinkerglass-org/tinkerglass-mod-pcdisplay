@@ -227,13 +227,13 @@
     font-size: 12px;
   }
   .setting-help {
-    color: #91a39a;
+    color: var(--ep-muted);
     font-size: 11px;
     line-height: 1.4;
   }
   p {
     margin: 0;
-    color: #91a39a;
+    color: var(--ep-muted);
     font-size: 11px;
   }
   .stage {
@@ -295,7 +295,7 @@
   .fields label {
     display: grid;
     gap: 5px;
-    color: #aab8b1;
+    color: var(--ep-muted);
     font-size: 11px;
   }
   .fields input {
@@ -303,7 +303,7 @@
     padding: 8px;
   }
   .error {
-    color: #ffc2ad;
+    color: var(--ep-bad);
   }
   @media (max-width: 480px) {
     .fields {

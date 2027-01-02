@@ -43,10 +43,10 @@
   dialog {
     max-width: min(440px, calc(100vw - 32px));
     padding: 22px;
-    border: 1px solid #3a4a45;
-    border-radius: 14px;
-    background: #151c1b;
-    color: #e9efec;
+    border: 1px solid var(--ep-line-strong);
+    border-radius: var(--ep-r);
+    background: var(--ep-surface);
+    color: var(--ep-ink);
   }
   dialog::backdrop {
     background: #000000a0;
@@ -57,17 +57,16 @@
   }
   p {
     margin: 0 0 18px;
-    color: #a9b7b1;
+    color: var(--ep-muted);
   }
   .actions {
     display: flex;
     justify-content: flex-end;
     gap: 8px;
   }
-  .danger {
-    background: #e7a58f;
-  }
-  .danger:hover {
-    background: #f2bba8;
+  .danger,
+  .danger:not(:disabled):hover {
+    background: var(--ep-bad);
+    color: var(--ep-surface);
   }
 </style>

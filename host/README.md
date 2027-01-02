@@ -16,7 +16,7 @@ The goggles side is the **PC Display** mod of [tinkerglass](https://github.com/t
 Goggles 3 mod platform: it adds *PC Display* to the goggles' More menu, and tinkerglass's display service puts
 the stream on the display. The wire format is defined in
 [`contract/eyepiece-rpc.proto`](contract/eyepiece-rpc.proto), shared by the bridge protocol and the
-web UI's RPC.
+panel's RPC.
 
 ## Features
 
@@ -27,10 +27,10 @@ web UI's RPC.
 - Head tracking into games through opentrack (Windows, and Linux through Wine/Proton).
 - USB through tinkerglass's control link: a stream to the bridge on one of the goggles' link interfaces
   (WinUSB on Windows, no driver step, no `adb`).
-- A local browser UI (always running alongside, `--open-web` opens it) with live settings, statistics, head-pose
-  view and stream preview; a desktop start (double-click, Finder, the AppImage) adds a tray icon.
+- Live settings, statistics, head-pose view and stream preview in the PC Display panel of the tinkerglass app,
+  which runs `pcdisplay --rpc` (the [RPC protocol](docs/protocol/rpc.md) over stdin and stdout; no port is opened).
 - Many settings change live without restarting the stream, and a stream that was running resumes when the
-  web UI server restarts; `--reconnect` rides out a link drop.
+  panel starts pcdisplay again; `--reconnect` rides out a link drop.
 
 ## Requirements
 
@@ -48,15 +48,9 @@ tinkerglass releases on control protocol 2 keep working; only a newer control pr
 ```sh
 pcdisplay                       # capture the first screen, best encoder
 pcdisplay --head-tracking       # stream and head tracking to opentrack
-pcdisplay --open-web            # and open the web UI (http://127.0.0.1:4174/)
-pcdisplay --no-web              # plain command line: no web UI, nothing saved
 ```
 
 `pcdisplay` starts the bridge on the goggles by itself. Everything is experimental: **never use it while flying.**
-
-Started from the desktop (double-clicking `pcdisplay.exe`, the macOS app, the AppImage), pcdisplay opens the web
-UI in the browser and shows a tray icon (open the web UI, start or stop the stream, quit) instead of streaming at
-once. The web UI has a Quit button in every mode.
 
 ## Known issues
 
@@ -73,7 +67,7 @@ See the [documentation index](docs/README.md). Main entry points:
 |---|---|
 | [Installation](docs/install.md) | [Command-line usage](docs/usage.md) |
 | [Picture in picture and transparency](docs/pip-and-transparency.md) | [Head tracking into games](docs/head-tracking.md) |
-| [Web UI](docs/web-ui.md) | [Architecture](docs/architecture.md) |
+| [Controls (panel)](docs/web-ui.md) | [Architecture](docs/architecture.md) |
 | [Bridge protocol](docs/protocol/bridge.md) | [Goggles mod and bridge](docs/goggles/bridge.md) |
 
 ## Status

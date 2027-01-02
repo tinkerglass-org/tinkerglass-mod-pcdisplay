@@ -88,7 +88,7 @@
 
 <style>
   .subtle {
-    color: #81908a;
+    color: var(--ep-muted);
     font-size: 11px;
   }
   .telemetry-tables {

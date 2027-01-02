@@ -139,21 +139,21 @@
     min-height: 200px;
     place-items: center;
     padding: 24px;
-    border: 1px dashed #34423d;
+    border: 1px dashed var(--ep-line-strong);
     border-radius: 10px;
-    background: #101716;
-    color: #91a39a;
+    background: var(--ep-inset);
+    color: var(--ep-muted);
     text-align: center;
   }
   td.best {
-    color: #9cddc9;
+    color: var(--ep-accent);
     font-weight: 750;
   }
   .compare-settings {
     margin-top: 24px;
   }
   .compare-settings h2 {
-    color: #dce5e1;
+    color: var(--ep-ink);
     font-size: 14px;
   }
 </style>

@@ -71,7 +71,7 @@
               ${lib.optionalString stdenv.hostPlatform.isDarwin ''
                 export NIX_LDFLAGS="$NIX_LDFLAGS -L$SDKROOT/usr/lib/swift -L${pkgs.swift}/lib/swift/macosx -lobjc"
               ''}
-              echo "pcdisplay dev shell: cargo build --release; (cd web && pnpm install && pnpm build)"
+              echo "pcdisplay dev shell: cargo build --release; (cd web && pnpm install && pnpm check)"
             '';
           };
         }

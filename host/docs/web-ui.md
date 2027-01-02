@@ -1,38 +1,22 @@
-# Web UI
+# Controls (the panel)
 
-`pcdisplay` serves a local browser interface (TypeScript and Svelte) for controlling the stream, with
-live settings, statistics, the head pose and an encoded preview, whenever it runs (unless `--no-web`). It
-talks to the same engine as the command line through the [RPC protocol](protocol/rpc.md).
-
-```sh
-target/release/pcdisplay --open-web    # opens http://127.0.0.1:4174/ in the browser
-```
-
-`EYEPIECE_PORT` changes the loopback port. CLI options override and persist the corresponding saved
-settings ([usage](usage.md#web-ui-command-line-mode-and-tray) has the modes, the Windows tray icon and where
-the settings are kept). The static app is read from `web/` next to the executable, else from `web/build` of
-the checkout the binary was built from, so it can be started from any directory; `EYEPIECE_WEB_DIR` points it
-elsewhere. A development build without a built app falls back to the command-line mode with a note.
+The controls of the stream (TypeScript and Svelte, `host/web/src/lib`) are shown by the PC Display panel of the
+tinkerglass app when its **Streaming mode** is *PC Display program* (the other mode, *This page*, streams from the
+browser and has no program). They have live settings, statistics, the head pose and an encoded preview, in the app's
+design tokens and in its light and dark scheme. The panel starts
+`pcdisplay --rpc` and talks to the same engine as the command line through the [RPC protocol](protocol/rpc.md) over
+the program's stdin and stdout: pcdisplay opens no port and serves no web page. The settings are kept as described in
+[usage](usage.md#modes).
 
 ## Using it
 
 The tabs are **Overview**, **Statistics**, **Compare**, **Settings** and **Log**. Basic stream controls
-(start or stop, restart) and the capture, connection and video selectors stay above the tabs. **Quit** in the
-header asks for confirmation, then stops the stream and exits pcdisplay. With the
-*File* capture, **Browse…** opens the system's file dialog on the PC (pcdisplay shows it; the page only
+(start or stop, restart) and the capture, connection and video selectors stay above the tabs. The panel's
+**Close PC Display** stops the stream and ends pcdisplay. With the
+*File* capture, **Browse…** opens the system's file dialog on the PC (pcdisplay shows it; the panel only
 gets the path back) and the path field accepts a typed or pasted path. There is no keyframe button: the
 stream sends a keyframe every two seconds (`--gop`), on every connect and whenever the goggles or the
 preview need one, and `i` + Enter in the terminal still forces one.
-
-## Discovery from tinkerglass
-
-`GET /api/hello` answers `{"app": "pcdisplay", "version": …, "url": …}` with a CORS header for
-tinkerglass's web app (`https://tinkerglass-org.github.io`, the `*.tinkerglass-prs.pages.dev` previews and any
-`http://localhost` / `http://127.0.0.1` origin of its development server); `EYEPIECE_DISCOVERY_ORIGINS` adds
-comma-separated origins. It carries no token and no settings, so tinkerglass's PC Display panel can show
-whether pcdisplay runs instead of a plain link. Browsers with Local Network Access (Chrome) ask the user
-before a public site may reach `127.0.0.1`, so the panel should probe only after a click, or when that
-permission is already granted.
 
 - **Overview** shows the stream preview and the head pose, plus the graphical picture-in-picture editor and the
   transparency tuning. Drag the pane or its corner to move or resize it; pixel fields allow precise keyboard
@@ -49,8 +33,8 @@ permission is already granted.
   can be undone for 20 seconds.
 - **Log** shows session and bridge log lines.
 
-Settings are owned and persisted by `pcdisplay`, not by the browser, and a stream that was running resumes
-when the server restarts. The browser stores only view preferences and comparison pins. New web
+Settings are owned and persisted by `pcdisplay`, not by the panel, and a stream that was running resumes
+when pcdisplay starts again. The panel stores only view preferences. New
 configurations enable cursor capture and head tracking by default; saved values and CLI defaults are unchanged.
 The settings schema in each state carries the choices this machine supports and hides settings that do not
 apply to the chosen source, encoder or connection.
@@ -71,11 +55,10 @@ controls. See the [RPC protocol](protocol/rpc.md#session-phases-and-live-updates
 
 ## Preview
 
-The preview needs a browser with WebCodecs and H.264 support. On subscribing the browser reports which codecs
-it can decode. The server forwards the original codec when supported; otherwise a separate bounded worker
+The preview needs a browser with WebCodecs and H.264 support. On subscribing the panel reports which codecs
+it can decode. pcdisplay forwards the original codec when supported; otherwise a separate bounded worker
 decodes and re-encodes the preview with a compatible software encoder, and the goggles' stream is unchanged.
-Subscribers share one codec all of them support; a subscription that would leave none is rejected without
-changing the others. Packed-alpha streams are previewed by rebuilding transparency from the right-hand
+Packed-alpha streams are previewed by rebuilding transparency from the right-hand
 grayscale mask and drawing the result over a checkerboard at the pane's aspect ratio.
 
 Preview backpressure is bounded: the stream is never blocked by transcoding or browser decoding. The UI reports
@@ -85,7 +68,7 @@ only, and needs a running stream.
 
 ## Building and developing
 
-Needs Node.js 24 or newer and pnpm. Build the CLI and the app:
+Needs Node.js 24 or newer and pnpm. The panel of the mod imports these sources; to check and test them:
 
 ```sh
 cd web
@@ -93,24 +76,9 @@ pnpm install --allow-build=esbuild --allow-build=protobufjs
 pnpm rpc:generate        # TypeScript bindings from ../contract/eyepiece-rpc.proto
 pnpm check
 pnpm test
-pnpm build
-cd ..
-cargo build --release -p pcdisplay
-```
-
-For Vite development, start the server from the repository root with
-`EYEP_DEV_ORIGIN=http://127.0.0.1:5173 target/release/pcdisplay --web`, then run `pnpm dev` in `web`; the
-dev server proxies `/api` and WebSocket requests to port 4174.
-
-Browser workflow, layout and accessibility tests use Chromium and a mock RPC worker, and do not touch a
-device or change settings:
-
-```sh
-cd web
 pnpm exec playwright install chromium
-pnpm test:browser
+pnpm test:browser        # Chromium, a mock RPC worker and the development server: no device, no settings changed
 ```
 
 The Rust bindings are generated at build time from the same contract, and
-[`contract/settings.json`](../contract/settings.json) is the single settings schema. The web server is local
-tooling: see [Security](protocol/rpc.md#security) before exposing it.
+[`contract/settings.json`](../contract/settings.json) is the single settings schema.

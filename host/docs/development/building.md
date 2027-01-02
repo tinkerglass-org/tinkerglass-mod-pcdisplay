@@ -30,12 +30,11 @@ Linux builds the CLI with KMS, X11 and (by default) PipeWire capture. See
 
 Install once: [rustup](https://rustup.rs) (MSVC toolchain, with Visual Studio 2022 or its Build Tools,
 "Desktop development with C++"), [LLVM](https://github.com/llvm/llvm-project/releases) (libclang, found in
-`C:\Program Files\LLVM` by itself), and Node.js 24 or newer for the web UI. Then:
+`C:\Program Files\LLVM` by itself). Then:
 
 ```pwsh
 cargo build --release                    # → target\release\pcdisplay.exe, FFmpeg DLLs next to it
-cd web; npx -y pnpm@10 install --frozen-lockfile; npx -y pnpm@10 build; cd ..   # → web\build
-target\release\pcdisplay.exe --open-web   # opens http://127.0.0.1:4174/
+target\release\pcdisplay.exe --source test --no-connect --duration 5   # encodes a test picture, without goggles
 ```
 
 FFmpeg needs no setup: the first build downloads the pinned BtbN FFmpeg 9 shared build (about 85 MB,
@@ -47,15 +46,15 @@ longer ship corepack, hence `npx pnpm@10`.
 
 See [macOS](../macos.md): ScreenCaptureKit capture, VideoToolbox encoding, and the app bundle.
 
-## Web UI
+## Panel controls
 
-The browser interface under `web/` needs Node.js 24 or newer and pnpm; see [the web UI guide](../web-ui.md#building-and-developing).
+The controls under `web/` need Node.js 24 or newer and pnpm; see [the controls guide](../web-ui.md#building-and-developing).
 
 ## Tests
 
 ```sh
 cargo test                                   # Rust unit and integration tests
-(cd web && pnpm check && pnpm test)          # web type check and unit tests
+(cd web && pnpm check && pnpm test)          # controls: type check and unit tests
 ```
 
 The suite does not touch a device or capture the screen. Tests that need hardware are `#[ignore]`d.

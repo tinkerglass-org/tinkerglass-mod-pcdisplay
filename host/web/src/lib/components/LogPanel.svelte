@@ -23,8 +23,8 @@
   pre {
     min-height: 55vh;
     padding: 16px;
-    border: 1px solid #303b37;
+    border: 1px solid var(--ep-line);
     border-radius: 10px;
-    background: #0b100f;
+    background: var(--ep-inset);
   }
 </style>

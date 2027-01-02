@@ -25,7 +25,11 @@
   let canvas: HTMLCanvasElement;
   let chart: Chart<"line"> | undefined;
 
+  /** The page's colour for a token (the chart draws on a canvas, which CSS does not reach), else the dark fallback. */
+  const token = (name: string, fallback: string) => getComputedStyle(canvas).getPropertyValue(name).trim() || fallback;
+
   onMount(() => {
+    const ink = token("--ep-ink", "#e6ece9"), muted = token("--ep-muted", "#91a39a"), grid = token("--ep-line", "#293131");
     chart = new Chart(canvas, {
       type: "line",
       data: { datasets: [] },
@@ -36,30 +40,30 @@
         normalized: true,
         interaction: { mode: "index", intersect: false },
         plugins: {
-          legend: { labels: { color: "#b7c4be", boxWidth: 12, usePointStyle: true } },
+          legend: { labels: { color: ink, boxWidth: 12, usePointStyle: true } },
         },
         scales: {
           x: {
             type: "linear",
             min: -120,
             max: 0,
-            ticks: { color: "#81908a", callback: (value) => (Number(value) === 0 ? "Now" : `${value} s`) },
-            grid: { color: "#293131" },
+            ticks: { color: muted, callback: (value) => (Number(value) === 0 ? "Now" : `${value} s`) },
+            grid: { color: grid },
           },
           y: {
             beginAtZero: true,
             suggestedMax: 5,
-            title: { display: true, text: unit, color: "#81908a" },
-            ticks: { color: "#81908a" },
-            grid: { color: "#293131" },
+            title: { display: true, text: unit, color: muted },
+            ticks: { color: muted },
+            grid: { color: grid },
           },
           ...(secondaryUnit
             ? {
                 y1: {
                   position: "right" as const,
                   beginAtZero: true,
-                  title: { display: true, text: secondaryUnit, color: "#81908a" },
-                  ticks: { color: "#81908a" },
+                  title: { display: true, text: secondaryUnit, color: muted },
+                  ticks: { color: muted },
                   grid: { drawOnChartArea: false },
                 },
               }
@@ -113,7 +117,7 @@
   span {
     position: absolute;
     inset: 50% 0 auto;
-    color: #81908a;
+    color: var(--ep-muted);
     text-align: center;
     pointer-events: none;
   }

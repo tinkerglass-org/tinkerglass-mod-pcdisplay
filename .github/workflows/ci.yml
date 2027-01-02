@@ -27,11 +27,6 @@ jobs:
       - run: npx -y pnpm@10 install --frozen-lockfile
       - run: npx -y pnpm@10 check
       - run: npx -y pnpm@10 test
-      - run: npx -y pnpm@10 build
-      - uses: actions/upload-artifact@v4
-        with:
-          name: web-ui
-          path: host/web/build
 
   # built on an older base with an FFmpeg of its own, so it runs on more distributions (glibc 2.39 and newer): the folder
   # the AppImage is made of
@@ -70,10 +65,6 @@ jobs:
           curl -sSfL -o "$RUNNER_TEMP/linuxdeploy-x86_64.AppImage" \
             "https://github.com/linuxdeploy/linuxdeploy/releases/download/$LINUXDEPLOY_VERSION/linuxdeploy-x86_64.AppImage"
           chmod +x "$RUNNER_TEMP/linuxdeploy-x86_64.AppImage"
-      - uses: actions/download-artifact@v4
-        with:
-          name: web-ui
-          path: host/web/build
       - name: Build and package
         run: |
           export VERSION="${GITHUB_SHA::7}" LINUXDEPLOY="$RUNNER_TEMP/linuxdeploy-x86_64.AppImage"
@@ -106,10 +97,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: host
-      - uses: actions/download-artifact@v4
-        with:
-          name: web-ui
-          path: host/web/build
       # eyepiece-av's build script fetches its FFmpeg and copies the DLLs beside the program
       - run: cargo build --release --locked --bin pcdisplay
       - run: cargo test --release --locked
@@ -118,7 +105,6 @@ jobs:
           mkdir pkg
           cp target/release/pcdisplay.exe target/release/*.dll LICENSE pkg/
           cp target/ffmpeg/*/LICENSE.txt pkg/FFMPEG-LICENSE.txt
-          cp -r web/build pkg/web
           tar -czf pcdisplay-win32-x64.tar.gz -C pkg .
           pkg/pcdisplay.exe --version
       - uses: actions/upload-artifact@v7
@@ -144,10 +130,6 @@ jobs:
           workspaces: host
       - run: brew install ffmpeg pkg-config llvm
       - run: echo "LIBCLANG_PATH=$(brew --prefix llvm)/lib" >> "$GITHUB_ENV"
-      - uses: actions/download-artifact@v4
-        with:
-          name: web-ui
-          path: host/web/build
       - run: cargo build --release --locked --bin pcdisplay
       - run: cargo test --release --locked
       # signs the app ad hoc and runs it

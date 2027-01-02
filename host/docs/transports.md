@@ -22,7 +22,7 @@ connection, held by one program. The tinkerglass web app takes only the first, s
 free one (as `tg screencast` does) and leaves the first to the web app; with both held it says who usually holds
 them. `--serial` selects the goggles when more than one is connected.
 
-The goggles monitor (the web UI's goggles tab) and the PC Display session share pcdisplay's one connection.
+The goggles monitor (the panel's goggles tab) and the PC Display session share pcdisplay's one connection.
 
 ## A session
 

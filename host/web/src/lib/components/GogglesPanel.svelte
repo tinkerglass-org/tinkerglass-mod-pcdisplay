@@ -72,12 +72,12 @@
 
 <style>
   .facts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-  .facts span { padding: 4px 10px; border-radius: 999px; background: #17201e; font-size: 13px; }
-  .facts .bad { background: #3a2a14; }
+  .facts span { padding: 4px 10px; border-radius: 999px; background: var(--ep-inset); font-size: 13px; }
+  .facts .bad { background: var(--ep-warn-soft); }
   .mods { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
-  .mod { display: grid; gap: 10px; align-content: start; padding: 14px; border: 1px solid #303b37; border-radius: 10px; background: #0b100f; }
+  .mod { display: grid; gap: 10px; align-content: start; padding: 14px; border: 1px solid var(--ep-line); border-radius: 10px; background: var(--ep-inset); }
   h2 { margin: 0; font-size: 16px; }
   .check { display: flex; gap: 8px; align-items: center; }
-  .muted { color: #8a9893; }
+  .muted { color: var(--ep-muted); }
   .small { font-size: 12px; }
 </style>

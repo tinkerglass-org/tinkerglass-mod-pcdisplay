@@ -236,11 +236,12 @@
   .control-strip {
     display: grid;
     gap: 16px;
-    margin: 18px 0;
+    margin: 14px 0;
     padding: 20px;
-    border: 1px solid #303c38;
-    border-radius: 14px;
-    background: linear-gradient(125deg, #18211f, #131a1a);
+    border: 1px solid var(--ep-line);
+    border-radius: var(--ep-r);
+    background: var(--ep-surface);
+    box-shadow: var(--ep-shadow);
   }
   .control-header {
     display: flex;
@@ -265,14 +266,14 @@
     display: flex;
   }
   .stream-state-control.restart-pending .start-button {
-    border-radius: 8px 0 0 8px;
+    border-radius: var(--ep-r-sm) 0 0 var(--ep-r-sm);
   }
   .restart-control {
     position: relative;
   }
   .restart-control button {
     height: 100%;
-    border-radius: 0 8px 8px 0;
+    border-radius: 0 var(--ep-r-sm) var(--ep-r-sm) 0;
   }
   .restart-tooltip {
     position: absolute;
@@ -282,10 +283,10 @@
     width: max-content;
     max-width: min(280px, calc(100vw - 64px));
     padding: 7px 10px;
-    border: 1px solid #806c48;
-    border-radius: 8px;
-    background: #282219;
-    color: #e6c58e;
+    border: 1px solid color-mix(in srgb, var(--ep-warn) 45%, var(--ep-line));
+    border-radius: var(--ep-r-sm);
+    background: var(--ep-warn-soft);
+    color: var(--ep-warn);
     font-size: 12px;
   }
   .restart-tooltip::after {
@@ -295,9 +296,9 @@
     right: 24px;
     width: 8px;
     height: 8px;
-    border-left: 1px solid #806c48;
-    border-top: 1px solid #806c48;
-    background: #282219;
+    border-left: 1px solid color-mix(in srgb, var(--ep-warn) 45%, var(--ep-line));
+    border-top: 1px solid color-mix(in srgb, var(--ep-warn) 45%, var(--ep-line));
+    background: var(--ep-warn-soft);
     transform: translateY(50%) rotate(45deg);
   }
   .control-groups {
@@ -313,13 +314,13 @@
     min-width: 0;
     margin: 0;
     padding: 12px;
-    border: 1px solid #303d39;
-    border-radius: 10px;
-    background: #111918;
+    border: 1px solid var(--ep-line);
+    border-radius: var(--ep-r-sm);
+    background: var(--ep-inset);
   }
   .control-group legend {
     padding: 0 6px;
-    color: #a9beb3;
+    color: var(--ep-muted);
     font-size: 11px;
     font-weight: 700;
   }
@@ -327,7 +328,7 @@
     display: grid;
     gap: 6px;
     min-width: 0;
-    color: #91a39a;
+    color: var(--ep-muted);
     font-size: 11px;
     font-weight: 600;
   }
@@ -357,27 +358,23 @@
     grid-template-columns: 1fr;
   }
   .video-group {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   }
   .start-button {
-    min-width: 200px;
-    padding: 14px 26px;
-    font-size: 16px;
-    box-shadow: 0 0 0 1px #9cddc933, 0 6px 22px #9cddc940;
-  }
-  .start-button:not(.danger):not(:disabled) {
-    background: #7fe0bf;
-  }
-  .start-button:not(.danger):not(:disabled):hover {
-    background: #a6f0d6;
+    min-width: 180px;
+    min-height: 44px;
+    padding: 12px 24px;
+    font-size: 15px;
+    box-shadow: 0 6px 22px color-mix(in srgb, var(--ep-accent) 30%, transparent);
   }
   .control-actions {
     align-items: center;
   }
   .start-button.danger {
-    background: #4a2d2b;
-    color: #ffc2ad;
-    box-shadow: 0 0 0 1px #ffc2ad33;
+    background: var(--ep-bad-soft);
+    color: var(--ep-bad);
+    border-color: color-mix(in srgb, var(--ep-bad) 45%, var(--ep-line));
+    box-shadow: none;
   }
   @media (max-width: 1100px) {
     .control-groups {

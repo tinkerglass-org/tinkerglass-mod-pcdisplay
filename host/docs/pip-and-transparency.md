@@ -50,7 +50,7 @@ pcdisplay --gui-opacity 50 --pane-opacity 80
   transparent pixels stay transparent. The fade happens on the goggles, so preview and dumps are unchanged. It
   needs a bridge advertising `PANE_ALPHA`.
 
-Both apply live from the [web UI](web-ui.md), without restarting the decoder. See
+Both apply live from the [panel](web-ui.md), without restarting the decoder. See
 [the protocol](protocol/bridge.md#opacity) for the requests.
 
 ## Bridge requirements and reconnecting

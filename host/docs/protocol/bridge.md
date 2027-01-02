@@ -7,11 +7,11 @@ feedback back. This page is the behavioural specification;
 schema and is compiled into both ends (prost on the PC, nanopb on the bridge).
 
 The same schema also carries the [RPC protocol](rpc.md) between `pcdisplay` and
-the web UI. Both protocols share the `Envelope` message and its tag space, but
+the panel. Both protocols share the `Envelope` message and its tag space, but
 they never mix on one connection.
 
 **Current version: 4.** It is incompatible with every earlier version. Update the
-PC, the web UI and the bridge together; the PC refuses a bridge whose `Info.version`
+PC, the panel and the bridge together; the PC refuses a bridge whose `Info.version`
 differs from its own.
 
 - [Transports and framing](#transports-and-framing)

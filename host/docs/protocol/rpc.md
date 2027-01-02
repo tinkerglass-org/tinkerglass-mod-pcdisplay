@@ -1,8 +1,8 @@
-# RPC protocol (web UI ↔ pcdisplay)
+# RPC protocol (panel ↔ pcdisplay)
 
 The RPC protocol lets a client read and change `pcdisplay` settings, control the
-streaming session, and receive telemetry, head pose and an encoded preview. The built-in
-web UI is the main client; any program can use it through a WebSocket or through
+streaming session, and receive telemetry, head pose and an encoded preview. The PC Display
+panel of the tinkerglass app is the main client; any program can use it through
 stdin/stdout.
 
 It uses the same `Envelope` and the same schema file as the [bridge protocol](bridge.md),
@@ -20,18 +20,8 @@ separately in [`contract/settings.json`](../../contract/settings.json).
 
 ## Transports
 
-| Mode | Start | Notes |
-|---|---|---|
-| WebSocket | `pcdisplay --web` | Serves the static web app on `http://127.0.0.1:4174/` (`EYEPIECE_PORT` changes the port) and the RPC at `/api/rpc`. |
-| stdio | `pcdisplay --rpc` | Binary frames on stdin and stdout; no HTTP server. |
-
-WebSocket connection:
-
-1. `GET /api/session` returns `{"token": "<random hex>", "workerStatus": "running"}`.
-   The token is random per process.
-2. `GET /api/rpc?token=<token>` upgrades to a WebSocket.
-3. Every message in both directions is a **binary** message holding exactly one record.
-   Text messages close the connection.
+`pcdisplay --rpc` (no other option) speaks the protocol on stdin and stdout; it opens no port. Closing
+stdin stops the stream and ends the program.
 
 ## Framing and IDs
 
@@ -39,16 +29,11 @@ A record is a four-byte big-endian length followed by one serialized `Envelope`,
 bridge protocol. Differences:
 
 - The limit is **8 MiB** per envelope (the bridge limit is 4 MiB).
-- A WebSocket binary message holds exactly one record.
 - A request needs a nonempty UTF-8 `Envelope.id` of at most 256 bytes. The reply copies
-  it. Events that were not requested (log, pose, metrics, preview, and state changes
-  broadcast to every client) omit the ID.
-- A malformed frame, a bad length, an empty ID or a non-RPC message closes the connection
-  (WebSocket) without a reply.
-
-Several WebSocket clients may connect at once. The server prefixes each client's IDs
-internally, so IDs only need to be unique per client. A client that cannot keep up with
-the broadcast queue is disconnected, and a client's request queue is bounded (16).
+  it. Events that were not requested (log, pose, metrics, preview and state changes)
+  omit the ID.
+- A request without an ID is carried out as well, but its reply has no ID either.
+- A malformed frame, a bad length or a non-RPC message ends the program without a reply.
 
 ## Commands and replies
 
@@ -99,7 +84,7 @@ message State {
 ```
 
 `properties` are the **saved** settings; `running_properties` are what the current session
-uses. They differ until a live update succeeds or the session restarts, and the web UI
+uses. They differ until a live update succeeds or the session restarts, and the panel
 marks the difference as "restart required".
 
 Settings are typed values:
@@ -119,7 +104,7 @@ message Value { oneof kind { bool boolean = 1; sint64 integer = 2; double number
   connection.
 
 Settings are validated against that schema; the saved settings are persisted by
-`pcdisplay` and a stream that was running is resumed when the server restarts. The browser
+`pcdisplay` and a stream that was running is resumed when it starts again. The client
 does not persist settings.
 
 ## Session phases and live updates
@@ -166,38 +151,27 @@ rates are frames per second, `mbps` is Mbit/s.
 | `pose_hz`, `rtt_ms`, `sampled_at_ms` | pose rate, round trip, PC wall-clock sample time |
 
 Percentiles and the RTT can be NaN when there were no observations. `Pose` has the same
-fields and units as in the [bridge protocol](bridge.md#pose). The web UI treats missing
+fields and units as in the [bridge protocol](bridge.md#pose). The panel treats missing
 reports as gaps.
 
 ## Preview
 
-`SetPreview{enabled, supported_codecs, keyframes_only}` subscribes the client to encoded
+`SetPreview{enabled, supported_codecs, keyframes_only}` subscribes to encoded
 video.
 
 - `supported_codecs` lists what the client can decode (`h264`, `hevc`). If the stream's own
-  codec is not in the list, the server decodes and re-encodes a separate preview with a
+  codec is not in the list, pcdisplay decodes and re-encodes a separate preview with a
   software encoder; the goggles' stream is unaffected. An empty list means "the original
   codec".
-- Subscribers share one codec that all of them support. A subscription that would leave no
-  common codec is rejected and existing subscriptions are unchanged.
-- `keyframes_only` is honoured only when every subscriber asks for it.
+- `keyframes_only` limits the preview to keyframes.
 - Each `Preview` holds one Annex-B access unit with `key`, `codec`, a `timestamp_us` since
   the preview source was created, and `packed_alpha` when colour is on the left half and
   grayscale alpha on the right. A `discontinuity` requires the decoder to reset.
-- A subscriber must wait for a keyframe after `discontinuity` or a gap. The server drops
-  preview frames for slow subscribers instead of blocking the stream and asks for a new
-  keyframe.
+- A subscriber must wait for a keyframe after `discontinuity` or a gap. pcdisplay drops
+  preview frames for slow subscribers instead of blocking the stream, and goes on with the
+  stream's next keyframe. It does not ask for one.
 
 ## Security
 
-The server binds to loopback only. It checks the `Host` header on every request and the
-`Origin` of every WebSocket upgrade, refuses cross-site fetches and non-GET methods, and
-requires the per-process token for the upgrade. These controls reduce cross-site and DNS
-rebinding attacks. They are **not** user authentication: do not expose the port to
-untrusted users. `EYEP_DEV_ORIGIN` adds one localhost origin for the Vite dev server.
-
-Plain HTTP endpoints sit beside the RPC. `/api/hello` (GET and its OPTIONS preflight) only names the
-program, its version and the UI address, readable cross-origin by the discovery origins of the
-[web UI](../web-ui.md#discovery-from-tinkerglass). `/api/quit` stops the stream and exits pcdisplay. It needs
-the token in an `x-eyepiece-token` header (which a foreign site cannot send without a preflight that is never
-answered) and refuses cross-site requests.
+The protocol has no authentication or network transport: whoever can write to the program's stdin controls
+the stream, the saved settings and the file dialog.

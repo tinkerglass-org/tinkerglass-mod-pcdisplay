@@ -194,7 +194,7 @@
 
 <style>
   .settings-group h2 {
-    color: #dce5e1;
+    color: var(--ep-ink);
     font-size: 14px;
   }
   .settings-groups {
@@ -206,9 +206,9 @@
     gap: 10px;
     margin-bottom: 24px;
     padding: 16px;
-    border: 1px solid #34413b;
+    border: 1px solid var(--ep-line-strong);
     border-radius: 10px;
-    background: #111918;
+    background: var(--ep-inset);
   }
   .command-section > label {
     font-weight: 650;

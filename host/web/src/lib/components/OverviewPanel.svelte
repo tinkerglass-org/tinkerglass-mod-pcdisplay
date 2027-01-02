@@ -239,7 +239,7 @@
     min-height: 0;
   }
   .pose-readout span {
-    color: #81908a;
+    color: var(--ep-muted);
     font-size: 11px;
   }
   .panel-actions {
@@ -261,7 +261,7 @@
   .preview-controls label {
     display: grid;
     gap: 5px;
-    color: #91a39a;
+    color: var(--ep-muted);
     font-size: 11px;
   }
   .preview-controls select {
@@ -281,8 +281,8 @@
     padding: 0;
   }
   .icon-button[aria-pressed="true"] {
-    border-color: #4e826a;
-    color: #9cddc9;
+    border-color: color-mix(in srgb, var(--ep-accent) 55%, var(--ep-line));
+    color: var(--ep-accent);
   }
   .pose-readout {
     display: grid;

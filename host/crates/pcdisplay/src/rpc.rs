@@ -20,7 +20,6 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use eyepiece_link::proto::wire;
 mod preview;
-mod web;
 
 use wire::{Property, Value, value};
 
@@ -224,6 +223,10 @@ fn schema() -> Result<Schema, String> {
         {
             setting.default = default.clone();
         }
+        // depends on the computer, not only on the platform
+        if setting.name == "kms_device" {
+            setting.default = Args::default().kms_device.into();
+        }
     }
     Ok(schema)
 }
@@ -424,7 +427,7 @@ fn default_args(schema: &Schema) -> Result<Args, String> {
     serde_json::from_value(args).map_err(|e| format!("invalid schema defaults: {e}"))
 }
 
-/// The web UI's settings: `EYEPIECE_CONFIG_DIR` if set (portable installs, tests), else the platform's
+/// The saved settings: `EYEPIECE_CONFIG_DIR` if set (portable installs, tests), else the platform's
 /// config directory: `%APPDATA%\eyepiece\config` on Windows, `$XDG_CONFIG_HOME/eyepiece` (`~/.config/eyepiece`)
 /// on Linux, `~/Library/Application Support/eyepiece` on macOS.
 fn settings_path() -> Result<PathBuf, String> {
@@ -445,6 +448,11 @@ fn load(path: &Path, schema: &Schema) -> Result<Saved, String> {
             // the port apart); USB needs none
             if saved.args.host.as_deref().is_some_and(|h| !h.contains(':')) {
                 saved.args.host = None;
+            }
+            // the default of older versions, saved with everything else; today's default is another
+            // card only where card0 is missing or has no display
+            if saved.args.kms_device == "/dev/dri/card0" {
+                saved.args.kms_device = Args::default().kms_device;
             }
             validate_args(&saved.args, schema)?;
             Ok(saved)
@@ -524,42 +532,6 @@ fn validate_args(args: &Args, schema: &Schema) -> Result<(), String> {
     cli::pane_config(args)?;
     command_line(args, schema)?;
     Ok(())
-}
-
-fn apply_cli_overrides(
-    saved: &mut Saved,
-    args: Args,
-    overrides: std::collections::HashSet<String>,
-    schema: &Schema,
-) -> Result<bool, String> {
-    if args.list || args.deploy {
-        return Err("--list and --deploy cannot be used with --web".into());
-    }
-
-    let mut values = serde_json::to_value(&saved.args).map_err(|e| e.to_string())?;
-    let cli_values = serde_json::to_value(args).map_err(|e| e.to_string())?;
-    let mut changed = false;
-    for name in overrides {
-        if cli::FRONTEND_OPTIONS.contains(&name.as_str()) {
-            continue;
-        }
-        let setting = schema
-            .settings
-            .iter()
-            .find(|setting| setting.name == name)
-            .ok_or_else(|| format!("--{} cannot be used with --web", name.replace('_', "-")))?;
-        values[&setting.name] = cli_values[&setting.name].clone();
-        changed = true;
-    }
-    if !changed {
-        return Ok(false);
-    }
-
-    let args: Args =
-        serde_json::from_value(values).map_err(|e| format!("invalid CLI settings: {e}"))?;
-    validate_args(&args, schema)?;
-    saved.args = args;
-    Ok(true)
 }
 
 fn from_wire(v: Value) -> Result<Json, String> {
@@ -677,7 +649,7 @@ fn parse_command_line(command: &str, schema: &Schema) -> Result<Args, String> {
     let args = Args::try_parse_from(std::iter::once("pcdisplay".to_string()).chain(words))
         .map_err(|e| e.to_string())?;
     if args.list || args.deploy {
-        return Err("--list and --deploy are not supported in web settings".into());
+        return Err("--list and --deploy are not supported in the saved settings".into());
     }
     validate_args(&args, schema)?;
     Ok(args)
@@ -1027,78 +999,17 @@ pub fn run() -> Result<(), String> {
             }
         }
     });
-    run_worker(input_tx, input_rx, output_tx, None)
-}
-
-/// How the web UI server starts ([`run_web`]).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct WebOptions {
-    /// open the web UI in the default browser once it listens
-    pub open_browser: bool,
-    /// show the notification-area icon (Windows) and hide the console window
-    pub tray: bool,
-    /// start the stream at once (a terminal start), instead of only resuming a saved running state
-    pub start: bool,
-    /// print log lines and errors to stderr and read the r/i/q keys from stdin
-    pub terminal: bool,
-}
-
-/// Why [`run_web`] failed.
-#[derive(Debug)]
-pub enum WebError {
-    /// the static web app is missing (a development build without `pnpm build`)
-    NotBuilt(String),
-    Other(String),
-}
-
-impl std::fmt::Display for WebError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            WebError::NotBuilt(e) | WebError::Other(e) => f.write_str(e),
-        }
-    }
-}
-
-impl From<String> for WebError {
-    fn from(e: String) -> Self {
-        WebError::Other(e)
-    }
-}
-
-/// Command-line options for the web UI's worker: explicit settings are saved, and `start`
-/// marks the stream as running.
-struct Startup {
-    args: Args,
-    overrides: std::collections::HashSet<String>,
-    start: bool,
-}
-
-/// Serve the web UI on loopback until Ctrl-C, Quit (tray), `q` (stdin) or a worker failure.
-pub fn run_web(args: Args, overrides: std::collections::HashSet<String>, options: WebOptions) -> Result<(), WebError> {
-    web::run(Startup { args, overrides, start: options.start }, options)
-}
-
-/// Where the web UI keeps its settings (the platform's config directory).
-pub fn settings_file() -> Result<PathBuf, String> {
-    settings_path()
+    run_worker(input_tx, input_rx, output_tx)
 }
 
 fn run_worker(
     input_tx: mpsc::Sender<Input>,
     input_rx: mpsc::Receiver<Input>,
     output_tx: SyncSender<Response>,
-    startup: Option<Startup>,
 ) -> Result<(), String> {
     let schema = schema()?;
     let path = settings_path()?;
     let mut saved = load(&path, &schema)?;
-    if let Some(startup) = startup {
-        let changed = apply_cli_overrides(&mut saved, startup.args, startup.overrides, &schema)?;
-        if changed || (startup.start && !saved.desired_running) {
-            saved.desired_running |= startup.start;
-            save(&path, &saved)?;
-        }
-    }
     let preview = Arc::new(Mutex::new(preview::Subscription::default()));
     // the goggles over the control link: status and the mods' settings, for the UI
     let goggles = {
@@ -1715,75 +1626,6 @@ mod tests {
     }
 
     #[test]
-    fn web_cli_overrides_only_explicit_settings() {
-        let schema = schema().unwrap();
-        let mut saved = Saved {
-            args: default_args(&schema).unwrap(),
-            desired_running: false,
-        };
-        saved.args.codec = "hevc".into();
-        let args = Args::try_parse_from(["pcdisplay", "--source", "test", "--web"]).unwrap();
-
-        assert!(
-            apply_cli_overrides(
-                &mut saved,
-                args,
-                std::collections::HashSet::from(["source".into(), "web".into()]),
-                &schema,
-            )
-            .unwrap()
-        );
-        assert_eq!(saved.args.source, "test");
-        assert_eq!(saved.args.codec, "hevc");
-        assert!(!saved.args.web);
-    }
-
-    #[test]
-    fn web_cli_rejects_non_setting_actions() {
-        let schema = schema().unwrap();
-        let mut saved = Saved {
-            args: default_args(&schema).unwrap(),
-            desired_running: false,
-        };
-        let args = Args {
-            list: true,
-            ..Args::default()
-        };
-        assert!(
-            apply_cli_overrides(
-                &mut saved,
-                args,
-                std::collections::HashSet::from(["list".into()]),
-                &schema,
-            )
-            .is_err()
-        );
-    }
-
-    #[test]
-    fn web_cli_applies_diagnostic_setting() {
-        let schema = schema().unwrap();
-        let mut saved = Saved {
-            args: default_args(&schema).unwrap(),
-            desired_running: false,
-        };
-        let args = Args {
-            ffmpeg_log: "debug".into(),
-            ..Args::default()
-        };
-        assert!(
-            apply_cli_overrides(
-                &mut saved,
-                args,
-                std::collections::HashSet::from(["ffmpeg_log".into()]),
-                &schema,
-            )
-            .unwrap()
-        );
-        assert_eq!(saved.args.ffmpeg_log, "debug");
-    }
-
-    #[test]
     fn property_updates_are_typed_and_atomic() {
         let schema = schema().unwrap();
         let args = default_args(&schema).unwrap();
@@ -1926,6 +1768,12 @@ mod tests {
         let migrated = load(&path, &schema).unwrap();
         assert_eq!(migrated.args.host, None);
         assert!(migrated.args.no_launch, "no_deploy is no_launch now");
+        // the old fixed card follows the computer, another choice stays
+        for (stored, expected) in [("/dev/dri/card0", Args::default().kms_device), ("/dev/dri/card7", "/dev/dri/card7".into())] {
+            old["args"]["kms_device"] = stored.into();
+            std::fs::write(&path, serde_json::to_vec(&old).unwrap()).unwrap();
+            assert_eq!(load(&path, &schema).unwrap().args.kms_device, expected);
+        }
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;

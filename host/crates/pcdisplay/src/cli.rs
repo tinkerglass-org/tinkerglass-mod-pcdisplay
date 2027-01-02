@@ -3,13 +3,13 @@
 //! and use [`prepare`] + [`run_prepared`], so every frontend takes the same code path.
 
 use crate::session::{self, Config, Control, Events, PaneConfig, SourceKind};
-use clap::{parser::ValueSource, ArgMatches, CommandFactory, FromArgMatches, Parser};
+use clap::Parser;
 use eyepiece_av::{Codec, EncoderConfig, PackedAlpha};
 use eyepiece_capture::SyncMode;
 use eyepiece_link::{LinkOptions, LinkTransport, LogFn};
 use eyepiece_link::proto::{Info, Pane, PaneFormat, EP_INFO_PANE_BGRA};
 use std::io::BufRead;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Duration;
@@ -22,14 +22,11 @@ use std::time::Duration;
     version,
     about = "Stream the PC screen to DJI Goggles 3 over USB (tinkerglass's PC Display)",
     max_term_width = 100,
-    after_help = "The web UI (http://127.0.0.1:4174/) runs alongside and owns the settings: options \
-given here are saved, and the next start uses them. --no-web streams with only the given options \
-and saves nothing.\n\n\
-Keys (stdin, each + Enter): r recenter, i keyframe, q quit.\n\n\
+    after_help = "Keys (stdin, each + Enter): r recenter, i keyframe, q quit.\n\n\
+`pcdisplay --rpc` (alone) serves the protocol of the tinkerglass panel on stdin and stdout instead.\n\n\
 Examples:\n  \
-pcdisplay               # stream, web UI alongside\n  \
-pcdisplay --open-web    # ... and open it in the browser\n  \
-pcdisplay --no-web --encoder nvenc --bitrate 30M\n  \
+pcdisplay               # stream with the defaults\n  \
+pcdisplay --encoder nvenc --bitrate 30M\n  \
 pcdisplay --no-launch   # use the bridge of the goggles\n  \
 pcdisplay --list        # outputs / planes"
 )]
@@ -69,8 +66,8 @@ pub struct Args {
     /// kms | pipewire | x11 | test | file | dxgi | screencapturekit (macOS)
     #[arg(long, default_value = if cfg!(target_os = "macos") { "screencapturekit" } else if cfg!(windows) { "dxgi" } else { "kms" })]
     pub source: String,
-    /// kms: DRM device (the GPU driving the displays)
-    #[arg(long, default_value = "/dev/dri/card0")]
+    /// kms, pipewire, x11: DRM device (the GPU driving the displays)
+    #[arg(long, default_value_t = default_kms_device(Path::new("/sys/class/drm")))]
     pub kms_device: String,
     /// kms: plane id (0 = primary plane of --output / first active screen); see --list
     #[arg(long, default_value_t = 0)]
@@ -228,60 +225,6 @@ pub struct Args {
     /// FFmpeg log level (quiet, error, warning, info, verbose, debug)
     #[arg(long, default_value = "warning")]
     pub ffmpeg_log: String,
-    // ---- web UI and desktop ----
-    /// open the web UI in the browser (it runs anyway unless --no-web)
-    #[arg(long, visible_alias = "open", conflicts_with = "no_web")]
-    #[serde(skip)]
-    pub open_web: bool,
-    /// command-line mode: no web UI, stream with only the given options, save nothing, exit
-    /// when the stream ends. Implied by --list, --no-connect, --dump, --frames, --duration,
-    /// --preview and --print-pose
-    #[arg(long)]
-    #[serde(skip)]
-    pub no_web: bool,
-    /// (the default; kept for scripts)
-    #[arg(long, hide = true, conflicts_with = "no_web")]
-    #[serde(skip)]
-    pub web: bool,
-    /// show the tray icon (open the web UI, start/stop, quit); the default for a desktop start
-    #[arg(long, conflicts_with = "no_web", hide = !cfg!(feature = "tray"))]
-    #[serde(skip)]
-    pub tray: bool,
-    /// started from a desktop launcher (the .desktop file): behave like a double-click start
-    #[arg(long, hide = true, conflicts_with = "no_web")]
-    #[serde(skip)]
-    pub desktop: bool,
-}
-
-/// Options that only make sense for one run (benchmarks, diagnostics): they select the
-/// command-line mode, so they never end up in the web UI's saved settings.
-const ONE_RUN_OPTIONS: &[&str] = &["list", "no_connect", "dump", "frames", "duration", "preview", "print_pose"];
-
-/// Options about the frontend itself, never saved as settings.
-pub(crate) const FRONTEND_OPTIONS: &[&str] = &["web", "no_web", "open_web", "tray", "desktop"];
-
-/// How the binary runs: with the web UI (the default) or as a plain command-line streamer.
-#[derive(Debug, PartialEq)]
-enum Mode {
-    Web(crate::rpc::WebOptions),
-    CommandLine,
-}
-
-/// `desktop`: started without a terminal (a double-click, Finder, a desktop launcher).
-fn mode(a: &Args, overrides: &std::collections::HashSet<String>, desktop: bool) -> Mode {
-    let one_run = ONE_RUN_OPTIONS.iter().any(|name| overrides.contains(*name));
-    if a.no_web || one_run {
-        return Mode::CommandLine;
-    }
-    Mode::Web(crate::rpc::WebOptions {
-        tray: cfg!(feature = "tray") && (a.tray || desktop),
-        // a double-click should show something: the web UI
-        open_browser: a.open_web || desktop,
-        // from a terminal `pcdisplay` streams at once, as it always did; a desktop start only
-        // resumes a stream that was running when it was last closed
-        start: !desktop,
-        terminal: !desktop,
-    })
 }
 
 fn parse_rate(s: &str) -> Result<u64, String> {
@@ -356,6 +299,19 @@ pub fn parse_pane_geometry(spec: &str) -> Result<Pane, String> {
         return Err(format!("--pane {spec}: expected WIDTHxHEIGHT+X+Y"));
     }
     Ok(Pane { x, y, width: w as u16, height: h as u16, format: PaneFormat::Bgra })
+}
+
+/// The first DRM card with a connected output, else the first card: the number is not always 0 (a
+/// boot framebuffer takes card0 and leaves it). `sys`: /sys/class/drm, with cardN and cardN-<output>.
+fn default_kms_device(sys: &Path) -> String {
+    let names: Vec<String> = std::fs::read_dir(sys).into_iter().flatten().flatten()
+        .filter_map(|e| e.file_name().into_string().ok()).collect();
+    let mut cards: Vec<u32> = names.iter().filter_map(|n| n.strip_prefix("card")?.parse().ok()).collect();
+    cards.sort_unstable();
+    let connected = |card: &&u32| names.iter().any(|n| n.starts_with(&format!("card{card}-"))
+        && std::fs::read_to_string(sys.join(n).join("status")).is_ok_and(|s| s.trim() == "connected"));
+    let card = cards.iter().find(connected).or(cards.first()).copied().unwrap_or(0);
+    format!("/dev/dri/card{card}")
 }
 
 /// Validate overlay options without starting a capture or deploying a bridge.
@@ -484,6 +440,46 @@ pub(crate) fn build_source(a: &Args) -> Result<SourceKind, String> {
     })
 }
 
+/// Was the app bundle opened (Finder, Launchpad, `open`) instead of its program run? A stream started that way could
+/// not be seen or stopped: the bundle has no window and no Dock icon, and nothing reads the keys. launchd starts an
+/// opened app; `tg run`, a terminal and scripts start the same program themselves.
+#[cfg(any(target_os = "macos", test))]
+fn opened_as_app(exe: &std::path::Path, options: usize, parent: i32) -> bool {
+    options == 0 && parent == 1 && exe.parent().is_some_and(|dir| dir.ends_with("Contents/MacOS"))
+}
+
+#[cfg(target_os = "macos")]
+fn explain_app() {
+    const TEXT: &str = "PC Display is started from the tinkerglass app: open its PC Display panel.\n\n\
+        In a terminal, run: tg run pcdisplay";
+    let script = format!("display dialog \"{}\" with title \"PC Display\" buttons {{\"OK\"}} default button 1", TEXT.replace('\n', "\\n"));
+    let _ = std::process::Command::new("osascript").args(["-e", &script]).status();
+}
+
+/// An AppImage opened from a file manager: no options and no terminal, so neither the error (KMS needs a capability
+/// an AppImage cannot carry) nor a way to stop would be seen. The desktop entry and a terminal have both.
+#[cfg(any(target_os = "linux", test))]
+fn opened_as_appimage(appimage: bool, options: usize, terminal: bool) -> bool {
+    appimage && options == 0 && !terminal
+}
+
+#[cfg(target_os = "linux")]
+fn explain_appimage() {
+    const TEXT: &str = "PC Display is started from the tinkerglass app: open its PC Display panel.\n\n\
+        In a terminal, run this file with: --source pipewire --cursor";
+    eprintln!("{TEXT}");
+    // whichever of them the desktop has
+    for (tool, args) in [
+        ("zenity", &["--info", "--title=PC Display", "--text", TEXT][..]),
+        ("kdialog", &["--title", "PC Display", "--msgbox", TEXT]),
+        ("notify-send", &["PC Display", TEXT]),
+    ] {
+        if std::process::Command::new(tool).args(args).status().is_ok() {
+            return;
+        }
+    }
+}
+
 /// The `pcdisplay` binary.
 pub fn main() {
     #[cfg(target_os = "linux")]
@@ -496,31 +492,25 @@ pub fn main() {
         }
         return;
     }
-    let matches = Args::command().get_matches();
-    let overrides = explicit_options(&matches);
-    let a = Args::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
-    let desktop = a.desktop || crate::desktop::started_from_desktop();
-    if a.tray && !cfg!(feature = "tray") {
-        eprintln!("[pcdisplay] this build has no tray icon (feature tray)");
-        std::process::exit(2);
-    }
-    if let Mode::Web(options) = mode(&a, &overrides, desktop) {
-        match crate::rpc::run_web(a.clone(), overrides, options) {
-            Ok(()) => return,
-            // a development build without `pnpm build`: stream without the web UI (but never
-            // from a double-click, where nobody would see it)
-            Err(crate::rpc::WebError::NotBuilt(e)) if !desktop && !a.open_web && !a.tray => {
-                eprintln!("[pcdisplay] {e}; running without the web UI (--no-web)");
-            }
-            Err(e) => {
-                if desktop {
-                    crate::desktop::error_box(&e.to_string());
-                }
-                eprintln!("[pcdisplay] {e}");
-                std::process::exit(1);
-            }
+    #[cfg(target_os = "macos")]
+    {
+        // macOS may pass the process serial number (-psn_…) to an opened app
+        let options = std::env::args_os().skip(1).filter(|a| !a.to_string_lossy().starts_with("-psn_")).count();
+        if std::env::current_exe().is_ok_and(|exe| opened_as_app(&exe, options, unsafe { libc::getppid() })) {
+            explain_app();
+            return;
         }
     }
+    #[cfg(target_os = "linux")]
+    {
+        use std::io::IsTerminal;
+        let terminal = std::io::stdin().is_terminal() || std::io::stderr().is_terminal();
+        if opened_as_appimage(std::env::var_os("APPIMAGE").is_some(), std::env::args_os().skip(1).count(), terminal) {
+            explain_appimage();
+            return;
+        }
+    }
+    let a = Args::parse();
     let log = log_fn();
     if let Err(e) = real_main(a, log.clone()) {
         log(format!("error: {e}"));
@@ -602,14 +592,6 @@ fn pick_connection(a: &Args) -> Result<(String, LinkTransport), String> {
             launch: (!a.no_launch).then(|| launch_args(&a.bridge_args)),
         },
     ))
-}
-
-fn explicit_options(matches: &ArgMatches) -> std::collections::HashSet<String> {
-    Args::command()
-        .get_arguments()
-        .filter(|arg| matches.value_source(arg.get_id().as_str()) == Some(ValueSource::CommandLine))
-        .map(|arg| arg.get_id().as_str().to_owned())
-        .collect()
 }
 
 /// HEVC on macOS: VideoToolbox HEVC costs about 0.3 ms more encode than H.264 there but
@@ -792,6 +774,42 @@ fn real_main(a: Args, log: LogFn) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use clap::CommandFactory;
+
+    #[test]
+    fn only_an_app_opened_without_options_explains_itself() {
+        let app = std::path::Path::new("/Applications/PCDisplay.app/Contents/MacOS/pcdisplay");
+        assert!(opened_as_app(app, 0, 1));
+        assert!(!opened_as_app(app, 1, 1));      // pcdisplay --rpc
+        assert!(!opened_as_app(app, 0, 4321));   // tg run, a terminal, a script
+        assert!(!opened_as_app(std::path::Path::new("/usr/local/bin/pcdisplay"), 0, 1));
+    }
+
+    #[test]
+    fn only_an_appimage_opened_without_options_or_terminal_explains_itself() {
+        assert!(opened_as_appimage(true, 0, false));
+        assert!(!opened_as_appimage(true, 3, false));    // the desktop entry's options
+        assert!(!opened_as_appimage(true, 0, true));
+        assert!(!opened_as_appimage(false, 0, false));   // tg run, a script
+    }
+
+    #[test]
+    fn kms_device_defaults_to_the_card_with_a_display() {
+        let sys = std::env::temp_dir().join(format!("eyepiece-drm-{}", std::process::id()));
+        let output = |name: &str, status: &str| {
+            std::fs::create_dir_all(sys.join(name)).unwrap();
+            std::fs::write(sys.join(name).join("status"), status).unwrap();
+        };
+        assert_eq!(default_kms_device(&sys), "/dev/dri/card0");
+        std::fs::create_dir_all(sys.join("card1")).unwrap();
+        std::fs::create_dir_all(sys.join("renderD128")).unwrap();
+        output("card1-DP-1", "disconnected\n");
+        assert_eq!(default_kms_device(&sys), "/dev/dri/card1");
+        std::fs::create_dir_all(sys.join("card10")).unwrap();
+        output("card10-eDP-1", "connected\n");
+        assert_eq!(default_kms_device(&sys), "/dev/dri/card10");
+        std::fs::remove_dir_all(&sys).unwrap();
+    }
 
     #[test]
     fn default_encoder_selection_and_tuning_match_reference() {
@@ -878,52 +896,6 @@ mod tests {
         for value in ["2", "x,3", "2,y", "2,3,4"] {
             assert!(parse_dxgi(value).is_err(), "{value}");
         }
-    }
-
-    #[test]
-    fn web_flag_parses_with_regular_options() {
-        let matches = Args::command()
-            .try_get_matches_from(["pcdisplay", "--source", "test", "--no-connect", "--web"])
-            .unwrap();
-        let overrides = explicit_options(&matches);
-        let args = Args::from_arg_matches(&matches).unwrap();
-        assert!(args.web);
-        assert_eq!(args.source, "test");
-        assert!(args.no_connect);
-        assert!(overrides.contains("web"));
-        assert!(overrides.contains("source"));
-        assert!(overrides.contains("no_connect"));
-        assert!(!overrides.contains("fps"));
-    }
-
-    fn mode_of(argv: &[&str], desktop: bool) -> Mode {
-        let matches = Args::command()
-            .try_get_matches_from(std::iter::once("pcdisplay").chain(argv.iter().copied()))
-            .unwrap();
-        mode(&Args::from_arg_matches(&matches).unwrap(), &explicit_options(&matches), desktop)
-    }
-
-    #[test]
-    fn the_web_ui_runs_by_default_and_one_run_options_select_the_command_line() {
-        let terminal = crate::rpc::WebOptions { open_browser: false, tray: false, start: true, terminal: true };
-        assert_eq!(mode_of(&[], false), Mode::Web(terminal.clone()));
-        assert_eq!(mode_of(&["--source", "test", "--bitrate", "30M"], false), Mode::Web(terminal.clone()));
-        assert_eq!(
-            mode_of(&["--open-web"], false),
-            Mode::Web(crate::rpc::WebOptions { open_browser: true, ..terminal.clone() })
-        );
-        assert_eq!(mode_of(&["--open"], false), mode_of(&["--open-web"], false));
-        assert_eq!(mode_of(&["--no-web"], false), Mode::CommandLine);
-        for one_run in [&["--list"][..], &["--no-connect"], &["--duration", "10"], &["--frames", "5"], &["--dump", "x.h264"], &["--print-pose"], &["--preview"]] {
-            assert_eq!(mode_of(one_run, false), Mode::CommandLine, "{one_run:?}");
-        }
-        assert!(matches!(mode_of(&["--web"], false), Mode::Web(_)));
-        assert!(Args::try_parse_from(["pcdisplay", "--no-web", "--open-web"]).is_err());
-        // a desktop start: the browser opens, the stream only resumes, the tray icon
-        assert_eq!(
-            mode_of(&[], true),
-            Mode::Web(crate::rpc::WebOptions { open_browser: true, tray: cfg!(feature = "tray"), start: false, terminal: false })
-        );
     }
 
     #[test]

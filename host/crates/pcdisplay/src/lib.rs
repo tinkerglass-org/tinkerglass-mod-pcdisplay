@@ -1,4 +1,4 @@
-//! PC Display's streaming library: everything the `pcdisplay` CLI and browser UI
+//! PC Display's streaming library: everything the `pcdisplay` CLI and its stdio RPC
 //! need. Build a [`session::Config`] (or a [`cli::Args`] and [`cli::prepare`] it), call
 //! [`session::run`] on a thread, steer it with [`session::Control`], receive log lines,
 //! [`eyepiece_link::stats::Snapshot`]s, the link and the encoded stream via [`session::Events`].
@@ -9,8 +9,6 @@ pub mod goggles;
 pub mod preview;
 pub mod rpc;
 pub mod session;
-#[cfg(feature = "tray")]
-mod tray;
 
 pub use session::{run, Config, Control, Events, SourceKind};
 pub use eyepiece_av as av;

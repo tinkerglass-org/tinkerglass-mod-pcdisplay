@@ -13,7 +13,7 @@ Start with the [project README](../README.md) for an overview.
 | [Picture in picture and transparency](pip-and-transparency.md) | GFX1 pane, colour key, GUI and pane opacity |
 | [Head tracking into games](head-tracking.md) | opentrack output, Wine/Proton, Linux games |
 | [Transport](transports.md) | The goggles' link interfaces and the bridge's link stream |
-| [Web UI](web-ui.md) | The browser interface, live settings, preview |
+| [Controls (panel)](web-ui.md) | The panel's interface, live settings, preview |
 | [macOS](macos.md) | ScreenCaptureKit, VideoToolbox, the app bundle |
 
 ## How it works
@@ -22,7 +22,7 @@ Start with the [project README](../README.md) for an overview.
 |---|---|
 | [Architecture](architecture.md) | Pipeline, crates, latency design, status |
 | [Bridge protocol](protocol/bridge.md) | PC ↔ goggles wire format and state machine |
-| [RPC protocol](protocol/rpc.md) | Web UI ↔ `pcdisplay` |
+| [RPC protocol](protocol/rpc.md) | Panel ↔ `pcdisplay` |
 
 ## Goggles side
 

@@ -35,12 +35,14 @@
     type PreviewSettings,
   } from "./ui-preferences";
 
-  let { createClient, storage, copy, standalone }: {
+  let { createClient, storage, copy, standalone, onphase }: {
     createClient?: ConnectionOptions["createClient"];
     storage: Pick<Storage, "getItem" | "setItem">;
     copy: (text: string) => Promise<void>;
     /** on pcdisplay's own page: what its server does for it. Undefined in tinkerglass, which shows the goggles itself. */
     standalone?: { quit: () => Promise<void> };
+    /** the stream's phase, as it changes (starting, running, stopping, idle) */
+    onphase?: (phase: string) => void;
   } = $props();
   const tabs = $derived(["Overview", ...(standalone ? ["Goggles"] : []), "Statistics", "Compare", "Settings", "Log"]);
   const MAX_LOG_LINES = 500;
@@ -363,6 +365,8 @@
       ),
   );
 
+  $effect(() => onphase?.(phase));
+
   $effect(() => {
     const { on, keyframesOnly } = preview;
     if (
@@ -391,7 +395,7 @@
       ><span class="brand-mark">P</span><span>PC Display<span class="brand-sub"> / CONTROL</span></span></a
     >{/if}
     <div class="header-actions">
-      <StatusBar {workerStatus} {phase} {connected} {desiredRunning} noConnect={Boolean(values.no_connect)} />
+      <StatusBar {workerStatus} {phase} {connected} {desiredRunning} noConnect={Boolean(values.no_connect)} compact={!standalone} />
       {#if standalone}
         <button class="secondary quit-button" disabled={!workerConnected} onclick={() => (confirmingQuit = true)}>Quit</button>
       {/if}
@@ -518,13 +522,17 @@
     padding: 0 34px 32px;
   }
   .topbar {
-    min-height: 74px;
-    padding: 12px 0;
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
     gap: 12px;
-    border-bottom: 1px solid #252b2e;
+    min-width: 0;
+  }
+  .shell .topbar {
+    min-height: 74px;
+    padding: 12px 0;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--ep-line);
   }
   .brand {
     display: flex;
@@ -542,38 +550,48 @@
     height: 31px;
     place-items: center;
     border-radius: 9px;
-    background: #9cddc9;
-    color: #10211c;
+    background: var(--ep-accent) var(--ep-grad);
+    color: var(--ep-accent-ink);
     font-weight: 900;
   }
   .brand-sub {
-    color: #71807a;
+    color: var(--ep-muted);
     font-size: 10px;
     font-weight: 650;
     letter-spacing: 0.12em;
   }
   .alert {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin: 16px 0 0;
-    padding: 11px 14px;
-    border: 1px solid #714a3f;
-    border-radius: 10px;
-    background: #281a18;
-    color: #ffc2ad;
+    margin: 12px 0 0;
+    padding: 12px 14px 12px 19px;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--ep-bad) 30%, var(--ep-line));
+    border-radius: var(--ep-r);
+    background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--ep-bad) 14%, transparent), transparent 75%), var(--ep-surface);
+    box-shadow: var(--ep-shadow);
+    color: var(--ep-ink);
+  }
+  .alert::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 5px;
+    background: var(--ep-bad);
   }
   .alert-body p {
     margin: 0;
   }
   .alert-body .alert-lead {
     margin-top: 6px;
-    color: #f3d6cb;
+    color: var(--ep-muted);
   }
   .alert-body ul {
     margin: 2px 0 0;
     padding-left: 20px;
-    color: #f3d6cb;
+    color: var(--ep-muted);
   }
   .alert button {
     align-self: flex-start;
@@ -587,36 +605,39 @@
     align-items: center;
     gap: 12px;
     margin-top: 12px;
-    color: #e6c58e;
+    color: var(--ep-warn);
   }
   .tabs {
     display: flex;
     align-items: center;
     gap: 4px;
-    min-height: 48px;
-    border-bottom: 1px solid #2c3733;
+    min-height: 44px;
+    margin-top: 14px;
+    border-bottom: 1px solid var(--ep-line);
   }
   .tabs button {
     align-self: stretch;
-    padding: 0 16px;
+    min-height: 0;
+    padding: 0 14px;
     border: 0;
     border-bottom: 2px solid transparent;
+    border-radius: 0;
     background: none;
-    color: #95a59c;
-    font-weight: 600;
+    color: var(--ep-muted);
+    font-weight: 620;
   }
   .tabs button:hover {
-    color: #e6ece9;
+    color: var(--ep-ink);
   }
   .tabs button.active {
-    border-bottom-color: #9cddc9;
-    color: #d8f3e7;
+    border-bottom-color: var(--ep-accent);
+    color: var(--ep-accent);
   }
   footer {
     display: flex;
     justify-content: space-between;
     padding: 24px 2px 0;
-    color: #5f6b66;
+    color: var(--ep-muted);
     font-size: 10px;
   }
   @media (max-width: 850px) {
@@ -628,7 +649,7 @@
     .shell {
       padding: 0 12px 18px;
     }
-    .topbar {
+    .shell .topbar {
       min-height: 62px;
       align-items: flex-start;
     }
