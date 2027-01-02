@@ -18,7 +18,7 @@ pcdisplay --gui-opacity 50 --pane-opacity 80
 - With `--pane WIDTHxHEIGHT+X+Y`, the values are panel pixels; width and height must be even and the pane must
   fit the panel.
 - The stream is encoded at the pane size. The goggles have no scaler, so the PC scales every source to fit.
-- Stereo output is unavailable (see [usage](usage.md#stereo-3d)).
+- [Stereo](usage.md#stereo-3d) uses VIDEO0 and cannot be combined with a pane or transparency.
 
 ## Opaque and transparent panes
 

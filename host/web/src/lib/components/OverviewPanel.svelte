@@ -46,6 +46,7 @@
 
   const headTrackingSetting = $derived(findSetting(schema, "head_tracking"));
   const paneSetting = $derived(findSetting(schema, "pane"));
+  const stereoSetting = $derived(findSetting(schema, "stereo"));
   const alphaSetting = $derived(findSetting(schema, "alpha"));
   const opacitySettings = $derived(
     ["pane_opacity", "gui_opacity"]
@@ -154,6 +155,16 @@
           <h2>Picture-in-Picture</h2>
         </div>
       </div>
+      {#if stereoSetting && stereoSetting.visible !== false}
+        <label class="stereo">
+          <span class="setting-label">Stereo 3D<span class="setting-help">
+            {values.stereo ? "VIDEO0 · 2560 × 720 · up to 60 fps. A pane or transparency switches to mono."
+              : "Use side-by-side video. Clears the pane and transparency and starts a fresh bridge."}
+          </span></span>
+          <input type="checkbox" aria-label="Stereo 3D" checked={Boolean(values.stereo)}
+            onchange={(event) => stereoSetting && changeSetting(stereoSetting, event.currentTarget.checked)} />
+        </label>
+      {/if}
       <PaneEditor
         help={settingsHelp.pane ?? paneSetting.description}
         value={typeof values.pane === "string" ? values.pane : null}
@@ -228,6 +239,13 @@
   .transparency-controls {
     display: grid;
     gap: 16px;
+  }
+  .stereo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 16px;
   }
   .opacity {
     display: grid;

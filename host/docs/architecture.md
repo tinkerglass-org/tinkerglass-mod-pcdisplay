@@ -67,7 +67,7 @@ The [RPC protocol](protocol/rpc.md) and the [web UI](web-ui.md) control the same
 | PipeWire portal (default feature `pipewire`, Linux) | builds; not yet run against the goggles |
 | Windows DXGI | builds in CI, never run; CPU copy through a staging texture |
 | macOS ScreenCaptureKit and VideoToolbox | host-side capture and encoding measured on an M4 Pro (see [encoder measurements](benchmarks/encoder.md)); goggles untested |
-| Stereo to the goggles | unavailable |
+| Stereo to the goggles | VIDEO0, side by side, 2560x720 at up to 60 fps |
 | Link stream on USB (control protocol 2) | validated on Goggles 3 (tinkerglass 0.5.0-dev, PC Display 0.6.0): H.264 1920x1080 at 100 fps and 20 Mbit/s with hardware decoding, capture to display about 10–12 ms (test source), head tracking at 100 Hz, clean exit; not yet with `--no-launch`, `--reconnect` or on Windows |
 
 ## Documentation map

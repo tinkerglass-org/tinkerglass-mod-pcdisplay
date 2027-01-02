@@ -921,6 +921,8 @@ fn queue_capture_update(session: &mut Session, desired: &Args, input: &mpsc::Sen
 
 fn queue_gui_update(session: &mut Session, desired: &Args, input: &mpsc::Sender<Input>) {
     for pane in [false, true] {
+        // A switch between VIDEO0 and GFX1 takes effect on restart.
+        if pane && (session.args.stereo || desired.stereo) { continue; }
         let target = if pane { &mut session.live_target.pane_opacity } else { &mut session.live_target.gui_opacity };
         let opacity = if pane { desired.pane_opacity } else { desired.gui_opacity };
         if *target == opacity { continue; }
@@ -1436,6 +1438,22 @@ fn run_worker(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pane_opacity_waits_for_a_display_mode_restart() {
+        for stereo in [true, false] {
+            let args = Args { stereo, pane_opacity: if stereo { 100 } else { 50 }, ..Args::default() };
+            let mut session = Session {
+                id: 1, args: args.clone(), live_target: args.clone(),
+                control: Arc::new(Control::default()), thread: None,
+            };
+            let desired = Args { stereo: !stereo, pane_opacity: if stereo { 50 } else { 100 }, ..args };
+            let (tx, _) = mpsc::channel();
+            queue_gui_update(&mut session, &desired, &tx);
+            assert!(session.control.gui_updates.lock().unwrap().is_empty());
+            assert_eq!(session.live_target.pane_opacity, session.args.pane_opacity);
+        }
+    }
 
     #[test]
     fn gui_opacity_updates_wait_for_completion() {

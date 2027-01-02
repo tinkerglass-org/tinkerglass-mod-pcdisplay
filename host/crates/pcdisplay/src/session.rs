@@ -881,6 +881,24 @@ mod tests {
     use super::*;
 
     #[test]
+    fn stereo_uses_video0_without_a_pane() {
+        let log: LogFn = Arc::new(|_| {});
+        for no_connect in [false, true] {
+            let args = crate::cli::Args {
+                source: "test".into(), stereo: true, fps: 100, no_connect,
+                ..crate::cli::Args::default()
+            };
+            let cfg = crate::cli::prepare(&args, &log).unwrap().unwrap().cfg;
+            assert_eq!(cfg.link.is_some(), !no_connect);
+            assert_eq!(cfg.frame_size(), (2560, 720));
+            assert_eq!(cfg.enc.fps, 60);
+            let stream = stream_config(&cfg, cfg.enc.codec.wire());
+            assert_eq!(stream.layout, proto::EP_LAYOUT_SBS);
+            assert!(stream.pane.is_none());
+        }
+    }
+
+    #[test]
     fn gui_opacity_scales_to_full_alpha_range() {
         assert_eq!(gui_alpha(0), 0);
         assert_eq!(gui_alpha(50), 128);

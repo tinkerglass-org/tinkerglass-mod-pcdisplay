@@ -249,8 +249,8 @@ Opacity values are **not** affected by `Configure`; see [Opacity](#opacity).
 ### The PC side
 
 `pcdisplay` builds one `StreamConfig` for the session and sends it at connect and on
-every live pane change. It currently always configures a pane (the whole panel, opaque, by
-default); the no-pane and stereo forms are part of the protocol for other clients. A reconnect starts a new
+every live pane change. Mono video uses a pane (the whole panel, opaque, by default).
+Stereo sets the side-by-side layout and omits the pane. A reconnect starts a new
 connection and sends it again. A live change makes the encoder and the bridge switch together:
 
 1. the capture stage prepares the new converter and a first frame;

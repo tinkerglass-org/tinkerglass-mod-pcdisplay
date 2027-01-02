@@ -5,12 +5,33 @@ import {
   comparisonMarkdown,
   coerceSettingValue,
   describeSettings,
+  displayChanges,
   groupSettings,
   colorPickerValue,
   selectedChoice,
   settingSliderStep,
   type Setting,
 } from "./panel-model";
+
+describe("display mode", () => {
+  it("clears GFX1 controls and requests a fresh bridge in one edit", () => {
+    const mono = { pane: "640x480+0+0", alpha: "source", color_key: "00ff00", pane_opacity: 50, no_launch: true };
+    expect(displayChanges(mono, { stereo: true })).toEqual({
+      stereo: true, pane: null, alpha: "opaque", color_key: null, pane_opacity: 100, no_launch: false,
+    });
+  });
+
+  it("returns to mono for incompatible controls only", () => {
+    const stereo = { stereo: true };
+    for (const edit of [{ pane: "640x480+0+0" }, { alpha: "source" }, { color_key: "00ff00" },
+      { pane_opacity: 75 }, { no_launch: true }, { no_video: true }]) {
+      expect(displayChanges(stereo, edit)).toEqual({ ...edit, stereo: false });
+    }
+    for (const edit of [{ gui_opacity: 40 }, { pane_opacity: 100 }, { pane: null }, { stereo: false }]) {
+      expect(displayChanges(stereo, edit)).toEqual(edit);
+    }
+  });
+});
 
 function setting(overrides: Partial<Setting> = {}): Setting {
   return {

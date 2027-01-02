@@ -1,3 +1,15 @@
+// Send the mode and its dependent controls together so the RPC never sees a partial switch.
+export function displayChanges(current: Record<string, unknown>, next: Record<string, unknown>) {
+  if (next.stereo === true) {
+    return { ...next, pane: null, alpha: "opaque", color_key: null, pane_opacity: 100, no_launch: false };
+  }
+  if (current.stereo && (next.pane || next.alpha === "source" || next.color_key ||
+      (typeof next.pane_opacity === "number" && next.pane_opacity < 100) || next.no_launch || next.no_video)) {
+    return { ...next, stereo: false };
+  }
+  return next;
+}
+
 export type SettingType =
   | "boolean"
   | "choice"

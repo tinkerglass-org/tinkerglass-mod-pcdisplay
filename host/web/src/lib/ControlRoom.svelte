@@ -14,6 +14,7 @@
   import StreamControls from "./components/StreamControls.svelte";
   import {
     coerceSettingValue,
+    displayChanges,
     findSetting,
     trackingEnabled,
     type Metrics,
@@ -249,6 +250,7 @@
   }
 
   async function submitSettings(next: Record<string, unknown>): Promise<boolean> {
+    next = displayChanges(values, next);
     const edits = settingEdits.begin(next);
     values = settingEdits.snapshot();
     if (!trackingEnabled(values)) pose = null;
@@ -263,7 +265,7 @@
 
   // Explicit pane edits supersede any queued drag update; the drag throttle itself uses submitSettings.
   function setSettings(next: Record<string, unknown>): Promise<boolean> {
-    if ("pane" in next) paneDrag.cancel();
+    if ("pane" in next || next.stereo === true) paneDrag.cancel();
     return submitSettings(next);
   }
 

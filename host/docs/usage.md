@@ -83,9 +83,13 @@ converter (debugging).
 
 ## Stereo 3D
 
-Stereo streaming to the goggles is not available: it would need a GFX1 plane on VOP1, which does not exist.
-`--stereo --no-connect` still encodes side-by-side video (2560x720, at most 60 fps) without a goggles
-connection.
+Use `--stereo` with a side-by-side source. The PC sends 2560x720 at up to 60 fps,
+with the left eye first and 1280x720 per eye. Let the PC launch the bridge.
+The waiting screen of a menu-started bridge already uses a mono decoder.
+
+Stereo uses VIDEO0 for both eyes. Leave `--pane` and `--color-key` unset and keep
+`--alpha opaque` and `--pane-opacity 100`. To encode the stereo test pattern without
+connecting to goggles, run `pcdisplay --source test --stereo --no-connect --duration 1`.
 
 The Goggles N3 cannot show stereo: it has one screen.
 

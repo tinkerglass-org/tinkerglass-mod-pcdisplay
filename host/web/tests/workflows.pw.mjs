@@ -51,6 +51,33 @@ test("rejected settings roll back", async ({ page }) => {
   await expect(bitrate).toHaveValue("20M");
 });
 
+test("stereo and GFX1 controls switch modes together", async ({ page }) => {
+  const stereo = page.getByLabel("Stereo 3D", { exact: true });
+  const pane = page.getByLabel("Enable Picture-in-Picture");
+  const transparency = page.getByLabel("Enable Transparency");
+  const opacity = page.getByRole("slider", { name: "GFX1 pane opacity (%)" });
+  await pane.check();
+  await transparency.check();
+  await opacity.fill("50");
+  await stereo.check();
+  await expect(pane).not.toBeChecked();
+  await expect(transparency).not.toBeChecked();
+  await expect(opacity).toHaveValue("100");
+  await page.getByRole("slider", { name: /Goggles UI opacity/ }).fill("40");
+  await expect(stereo).toBeChecked();
+  await page.getByRole("combobox", { name: "Bridge" }).selectOption("running");
+  await expect(stereo).not.toBeChecked();
+  await stereo.check();
+  await expect(page.getByRole("combobox", { name: "Bridge" })).toHaveValue("start");
+  await page.getByRole("button", { name: "Start Stream" }).click();
+  await pane.check();
+  await expect(stereo).not.toBeChecked();
+  await expect(page.getByRole("button", { name: "Restart", exact: true })).toBeVisible();
+  await stereo.check();
+  await transparency.check();
+  await expect(stereo).not.toBeChecked();
+});
+
 test("GUI and pane opacity apply independently without a restart", async ({ page }) => {
   await page.getByRole("button", { name: "Start Stream" }).click();
   const transparency = page
@@ -61,14 +88,14 @@ test("GUI and pane opacity apply independently without a restart", async ({ page
     .filter({ has: page.getByRole("heading", { name: "Picture-in-Picture", exact: true }) });
   await expect(page.getByLabel("Enable Transparency")).not.toBeChecked();
   await expect(page.getByLabel("Enable Picture-in-Picture")).not.toBeChecked();
-  const opacity = page.getByRole("slider", { name: "DJI GUI opacity (%)" });
+  const opacity = page.getByRole("slider", { name: /Goggles UI opacity/ });
   const paneOpacity = page.getByRole("slider", { name: "GFX1 pane opacity (%)" });
-  await expect(transparency.getByText("Adjust DJI GUI opacity at runtime.")).toBeVisible();
-  await expect(transparency.getByText("Adjust GFX1 pane opacity at runtime.")).toBeVisible();
-  await expect(transparency.getByRole("slider", { name: "DJI GUI opacity (%)" })).toBeVisible();
+  await expect(transparency.getByText(/Show the goggles' own UI/)).toBeVisible();
+  await expect(transparency.getByText("Adjust pane opacity live in mono. Lowering it in stereo selects mono and takes effect after a stream restart.")).toBeVisible();
+  await expect(transparency.getByRole("slider", { name: /Goggles UI opacity/ })).toBeVisible();
   await expect(transparency.getByRole("slider", { name: "GFX1 pane opacity (%)" })).toBeVisible();
   await expect(pip.getByRole("slider", { name: "GFX1 pane opacity (%)" })).toHaveCount(0);
-  await expect(opacity).toHaveValue("100");
+  await expect(opacity).toHaveValue("0");
   await opacity.fill("50");
   await expect(opacity).toHaveValue("50");
   await expect(paneOpacity).toHaveValue("100");
@@ -83,8 +110,8 @@ test("GUI and pane opacity apply independently without a restart", async ({ page
   await expect(opacity).toHaveValue("50");
   await expect(paneOpacity).toHaveValue("0");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await expect(page.getByText("Adjust DJI GUI opacity at runtime.")).toBeVisible();
-  await expect(page.getByText("Adjust GFX1 pane opacity at runtime.")).toBeVisible();
+  await expect(page.getByText(/Show the goggles' own UI/)).toBeVisible();
+  await expect(page.getByText("Adjust pane opacity live in mono. Lowering it in stereo selects mono and takes effect after a stream restart.")).toBeVisible();
   await expect(opacity).toHaveValue("50");
   await expect(paneOpacity).toHaveValue("0");
 });

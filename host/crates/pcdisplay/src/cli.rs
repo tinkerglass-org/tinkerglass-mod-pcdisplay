@@ -125,7 +125,7 @@ pub struct Args {
     /// h264 | hevc (default: hevc on macOS, VideoToolbox; else h264)
     #[arg(long, default_value = DEFAULT_CODEC)]
     pub codec: String,
-    /// stereo 3D side-by-side encoding (GFX1 stereo streaming is not available)
+    /// side-by-side 3D on VIDEO0 (2560x720, up to 60 fps, no pane or transparency)
     #[arg(long)]
     pub stereo: bool,
     /// GFX1 picture-in-picture pane: WIDTHxHEIGHT+X+Y (live changes require a compatible bridge)
@@ -382,6 +382,13 @@ pub fn pane_config(a: &Args) -> Result<Option<PaneConfig>, String> {
     } else {
         if source_alpha { PackedAlpha::Source } else { PackedAlpha::Opaque }
     };
+    // Both eyes need VIDEO0. Even a full-panel opaque GFX1 pane is mono.
+    if a.stereo && a.pane.is_none() && matches!(alpha, PackedAlpha::Opaque) {
+        if a.pane_opacity != 100 {
+            return Err("--stereo requires --pane-opacity 100".into());
+        }
+        return Ok(None);
+    }
     let transparent = source_alpha || a.color_key.is_some();
     if a.pane.is_none() && !transparent && (a.no_video || a.no_connect) {
         return Ok(None);
@@ -968,7 +975,7 @@ mod tests {
         assert!(pane_config(&Args { key_blend: 1.1, ..Args::default() }).is_err());
         assert_eq!(pane_config(&Args { key_blend: 0.1, key_similarity: 0.1, ..Args::default() }).unwrap().unwrap().pane.format, PaneFormat::OpaqueBgra);
         assert!(pane_config(&Args { reconnect: true, ..Args::default() }).is_ok());
-        assert!(pane_config(&Args { stereo: true, ..Args::default() }).is_err());
+        assert!(pane_config(&Args { stereo: true, pane_opacity: 50, ..Args::default() }).is_err());
     }
 
     #[test]
