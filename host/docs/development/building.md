@@ -34,7 +34,7 @@ Install once: [rustup](https://rustup.rs) (MSVC toolchain, with Visual Studio 20
 
 ```pwsh
 cargo build --release                    # → target\release\pcdisplay.exe, FFmpeg DLLs next to it
-target\release\pcdisplay.exe --list     # outputs and planes
+target\release\pcdisplay.exe --source test --no-connect --duration 5   # encodes a test picture, without goggles
 ```
 
 FFmpeg needs no setup: the first build downloads the pinned BtbN FFmpeg 9 shared build (about 85 MB,

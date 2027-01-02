@@ -3,21 +3,19 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join, resolve } from "node:path";
 import { linuxC } from "../../../host/testing.ts";
 import { killAll, tmpDir } from "../../../host/leftovers.ts";
 
 const { after, before, test } = linuxC;
 
-const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const BIN = tmpDir("pcd-listen-");
 const BRIDGE = join(BIN, "pcdisplay_bridge_host");
 const SHIM = join(BIN, "nosocket.so");
 const procs: ChildProcess[] = [];
 
 before(() => {
-  execFileSync(join(REPO, "mods/pcdisplay/bridge/build.sh"), [BIN], { stdio: "ignore" });
+  execFileSync(resolve(import.meta.dirname, "../bridge/build.sh"), [BIN], { stdio: "ignore" });
   writeFileSync(join(BIN, "nosocket.c"), `#define _GNU_SOURCE
 #include <dlfcn.h>
 #include <errno.h>

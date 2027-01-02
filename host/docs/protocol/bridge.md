@@ -209,7 +209,7 @@ Status **3, unsupported**, nothing changed:
 - a pane is requested but the bridge is not in a GFX1-capable mode (it needs
   `-1`, hardware decode on VOP0, a 1920×1080 panel and no stereo override), or
   `dji_arhome` could not be stopped for GFX1;
-- stereo is requested but the bridge has no direct VOP output;
+- stereo is requested but the bridge has no direct VOP output, or the goggles have one screen (Goggles N3);
 - a decoder on the VIDEO0 plane is already open and the request differs from the active
   configuration.
 
@@ -389,7 +389,7 @@ it names; the PC does.
 
 | Flag | Value | Meaning |
 |---|---:|---|
-| `CAPABILITY_STEREO` | `0x001` | Side-by-side stereo layout is possible now: direct VOP output, and no mono decoder open yet (a menu-started bridge has one for its waiting screen). |
+| `CAPABILITY_STEREO` | `0x001` | Side-by-side stereo layout is possible now: direct VOP output, and no mono decoder open yet (a menu-started bridge has one for its waiting screen). Never on the Goggles N3, which has one screen. |
 | `CAPABILITY_PANE_BGRA` | `0x004` | Packed-alpha pane (`format 1`). |
 | `CAPABILITY_PANE_OPAQUE_BGRA` | `0x008` | Opaque pane (`format 2`). |
 | `CAPABILITY_RECONFIG` | `0x020` | A later `Configure` may replace a running GFX1 stream. Without it, only the first `Configure` of a connection is accepted by the PC. |

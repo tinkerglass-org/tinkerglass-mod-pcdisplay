@@ -9,7 +9,7 @@ use eyepiece_capture::SyncMode;
 use eyepiece_link::{LinkOptions, LinkTransport, LogFn};
 use eyepiece_link::proto::{Info, Pane, PaneFormat, EP_INFO_PANE_BGRA};
 use std::io::BufRead;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Duration;
@@ -66,8 +66,8 @@ pub struct Args {
     /// kms | pipewire | x11 | test | file | dxgi | screencapturekit (macOS)
     #[arg(long, default_value = if cfg!(target_os = "macos") { "screencapturekit" } else if cfg!(windows) { "dxgi" } else { "kms" })]
     pub source: String,
-    /// kms: DRM device (the GPU driving the displays)
-    #[arg(long, default_value = "/dev/dri/card0")]
+    /// kms, pipewire, x11: DRM device (the GPU driving the displays)
+    #[arg(long, default_value_t = default_kms_device(Path::new("/sys/class/drm")))]
     pub kms_device: String,
     /// kms: plane id (0 = primary plane of --output / first active screen); see --list
     #[arg(long, default_value_t = 0)]
@@ -289,6 +289,19 @@ pub fn parse_pane_geometry(spec: &str) -> Result<Pane, String> {
     Ok(Pane { x, y, width: w as u16, height: h as u16, format: PaneFormat::Bgra })
 }
 
+/// The first DRM card with a connected output, else the first card: the number is not always 0 (a
+/// boot framebuffer takes card0 and leaves it). `sys`: /sys/class/drm, with cardN and cardN-<output>.
+fn default_kms_device(sys: &Path) -> String {
+    let names: Vec<String> = std::fs::read_dir(sys).into_iter().flatten().flatten()
+        .filter_map(|e| e.file_name().into_string().ok()).collect();
+    let mut cards: Vec<u32> = names.iter().filter_map(|n| n.strip_prefix("card")?.parse().ok()).collect();
+    cards.sort_unstable();
+    let connected = |card: &&u32| names.iter().any(|n| n.starts_with(&format!("card{card}-"))
+        && std::fs::read_to_string(sys.join(n).join("status")).is_ok_and(|s| s.trim() == "connected"));
+    let card = cards.iter().find(connected).or(cards.first()).copied().unwrap_or(0);
+    format!("/dev/dri/card{card}")
+}
+
 /// Validate overlay options without starting a capture or deploying a bridge.
 pub fn pane_config(a: &Args) -> Result<Option<PaneConfig>, String> {
     if !a.key_similarity.is_finite() || !(0.0..=1.0).contains(&a.key_similarity)
@@ -415,6 +428,22 @@ pub(crate) fn build_source(a: &Args) -> Result<SourceKind, String> {
     })
 }
 
+/// Was the app bundle opened (Finder, Launchpad, `open`) instead of its program run? A stream started that way could
+/// not be seen or stopped: the bundle has no window and no Dock icon, and nothing reads the keys. launchd starts an
+/// opened app; `tg run`, a terminal and scripts start the same program themselves.
+#[cfg(any(target_os = "macos", test))]
+fn opened_as_app(exe: &std::path::Path, options: usize, parent: i32) -> bool {
+    options == 0 && parent == 1 && exe.parent().is_some_and(|dir| dir.ends_with("Contents/MacOS"))
+}
+
+#[cfg(target_os = "macos")]
+fn explain_app() {
+    const TEXT: &str = "PC Display is started from the tinkerglass app: open its PC Display panel.\n\n\
+        In a terminal, run: tg run pcdisplay";
+    let script = format!("display dialog \"{}\" with title \"PC Display\" buttons {{\"OK\"}} default button 1", TEXT.replace('\n', "\\n"));
+    let _ = std::process::Command::new("osascript").args(["-e", &script]).status();
+}
+
 /// The `pcdisplay` binary.
 pub fn main() {
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--rpc")) {
@@ -423,6 +452,15 @@ pub fn main() {
             std::process::exit(1);
         }
         return;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        // macOS may pass the process serial number (-psn_…) to an opened app
+        let options = std::env::args_os().skip(1).filter(|a| !a.to_string_lossy().starts_with("-psn_")).count();
+        if std::env::current_exe().is_ok_and(|exe| opened_as_app(&exe, options, unsafe { libc::getppid() })) {
+            explain_app();
+            return;
+        }
     }
     let a = Args::parse();
     let log = log_fn();
@@ -685,6 +723,33 @@ mod tests {
     use clap::CommandFactory;
 
     #[test]
+    fn only_an_app_opened_without_options_explains_itself() {
+        let app = std::path::Path::new("/Applications/PCDisplay.app/Contents/MacOS/pcdisplay");
+        assert!(opened_as_app(app, 0, 1));
+        assert!(!opened_as_app(app, 1, 1));      // pcdisplay --rpc
+        assert!(!opened_as_app(app, 0, 4321));   // tg run, a terminal, a script
+        assert!(!opened_as_app(std::path::Path::new("/usr/local/bin/pcdisplay"), 0, 1));
+    }
+
+    #[test]
+    fn kms_device_defaults_to_the_card_with_a_display() {
+        let sys = std::env::temp_dir().join(format!("eyepiece-drm-{}", std::process::id()));
+        let output = |name: &str, status: &str| {
+            std::fs::create_dir_all(sys.join(name)).unwrap();
+            std::fs::write(sys.join(name).join("status"), status).unwrap();
+        };
+        assert_eq!(default_kms_device(&sys), "/dev/dri/card0");
+        std::fs::create_dir_all(sys.join("card1")).unwrap();
+        std::fs::create_dir_all(sys.join("renderD128")).unwrap();
+        output("card1-DP-1", "disconnected\n");
+        assert_eq!(default_kms_device(&sys), "/dev/dri/card1");
+        std::fs::create_dir_all(sys.join("card10")).unwrap();
+        output("card10-eDP-1", "connected\n");
+        assert_eq!(default_kms_device(&sys), "/dev/dri/card10");
+        std::fs::remove_dir_all(&sys).unwrap();
+    }
+
+    #[test]
     fn default_encoder_selection_and_tuning_match_reference() {
         let args = Args::default();
         assert_eq!(args.encoder, "auto");
@@ -705,10 +770,10 @@ mod tests {
     fn usb_is_the_only_normal_connection_and_launches_the_bridge() {
         let (_, t) = pick_connection(&Args::default()).unwrap();
         assert!(matches!(t, LinkTransport::Usb { serial: None, launch: Some(ref a) } if a == &["-1"]));
-        let args = Args::try_parse_from(["pcdisplay", "--serial", "S", "--bridge-args=-H -F 4"]).unwrap();
+        let args = Args::try_parse_from(["pcdisplay", "--serial", "S", "--bridge-args=-F 4"]).unwrap();
         let (_, t) = pick_connection(&args).unwrap();
         assert!(matches!(t, LinkTransport::Usb { serial: Some(ref s), launch: Some(ref a) }
-            if s == "S" && a == &["-1", "-H", "-F", "4"]));
+            if s == "S" && a == &["-1", "-F", "4"]));
         // --no-launch (and the old name) uses the running bridge
         for flag in ["--no-launch", "--no-deploy"] {
             let (_, t) = pick_connection(&Args::try_parse_from(["pcdisplay", flag]).unwrap()).unwrap();

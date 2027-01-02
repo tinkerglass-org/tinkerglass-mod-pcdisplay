@@ -56,6 +56,7 @@ The log is `/data/vendor/tinkerglass/run/pcdisplay/bridge.log`.
 - **Capabilities.** A bridge started by the PC (`-1`) advertises `STEREO`, `PANE_BGRA`, `PANE_OPAQUE_BGRA`,
   `PANE_ALPHA`, `RECONFIG` and `GUI_ALPHA`. One started from the goggles' menu has already opened its decoder
   for the waiting screen, so it offers mono panel video and `GUI_ALPHA` only.
+  The Goggles N3 never offers `STEREO`: side by side needs a screen for each eye, and it has one.
 - **Nothing outlives a connection.** A disconnect releases the stream, the pane and the GUI opacity.
 - **Transport.** The [link stream](#link-stream) needs no bridge option; TCP only with `-p` (host tests).
 

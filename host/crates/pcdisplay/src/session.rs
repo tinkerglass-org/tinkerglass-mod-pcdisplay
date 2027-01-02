@@ -314,7 +314,7 @@ fn configure_link(l: &Link, cfg: &Config, enc: &EncoderConfig, flags: u32) -> Re
         l.set_gui_alpha(gui_alpha(cfg.gui_opacity), Duration::from_secs(3)).map_err(|e| format!("GUI opacity: {e}"))?;
     }
     if cfg.stereo && flags & proto::EP_INFO_STEREO == 0 {
-        return Err("this bridge offers no stereo now (a bridge started from the goggles' menu shows mono only)".into());
+        return Err("these goggles cannot show stereo now: stereo needs a screen for each eye (the Goggles N3 has only one), and a bridge started from the goggles' menu is mono only".into());
     }
     l.configure(stream_config(cfg, enc.codec.wire()), Duration::from_secs(5))
         .map_err(|e| format!("stream configuration: {e}"))?;
@@ -863,7 +863,7 @@ mod tests {
         let addr = std::env::var("EYEPIECE_TEST_BRIDGE").unwrap_or_default();
         let transport = match std::env::var("EYEPIECE_TEST_TRANSPORT").as_deref().unwrap_or("usb") {
             "tcp" => eyepiece_link::LinkTransport::Tcp,
-            "usb" => eyepiece_link::LinkTransport::Usb { serial: None, launch: Some(vec!["-1".into(), "-H".into()]) },
+            "usb" => eyepiece_link::LinkTransport::Usb { serial: None, launch: Some(vec!["-1".into()]) },
             value => panic!("unsupported EYEPIECE_TEST_TRANSPORT: {value}"),
         };
         let codec = std::env::var("EYEPIECE_TEST_CODEC").unwrap_or_else(|_| "h264".into());

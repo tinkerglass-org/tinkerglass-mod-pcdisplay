@@ -1,10 +1,11 @@
 <script lang="ts">
   // Stream this computer's screen to the goggles from the page: the app captures it, WebCodecs encodes it (H.264/H.265),
   // and the bridge gets it over a link stream started through the control link.
-  import { onDestroy } from "svelte";
-  import type { PanelCapture, PanelClient } from "#tg/panel";
+  import { onDestroy, onMount } from "svelte";
+  import type { PanelClient } from "#tg/panel";
   import { describe, refusal, type AccelPref, type CodecPref, type Selection } from "./encoder.ts";
   import type { Phase } from "./mode.ts";
+  import { FPS, loadChoices, MBPS, saveChoices } from "./preferences.ts";
   import { H, W, measureRefresh, probeEncoders, startStream, type ActualEncoder, type StreamHandle, type StreamStats } from "./stream.ts";
 
   let { client, onphase }: { client: PanelClient; onphase: (phase: Phase) => void } = $props();
@@ -16,6 +17,10 @@
   // an explicit codec or encoder is used or refused; only Auto falls back (and says what it took)
   let codec = $state<CodecPref>("auto");
   let accel = $state<AccelPref>("hardware");
+  // the last choices come from the app; until then nothing is asked of an encoder that may not be the one wanted
+  let restored = $state(false);
+  onMount(async () => { ({ fps, mbps, codec, accel } = await loadChoices(client, { fps, mbps, codec, accel })); restored = true; });
+  const remember = () => saveChoices(client, { fps, mbps, codec, accel });
   let stats = $state<StreamStats | null>(null);
   let running = $state<ActualEncoder | null>(null);
   let note = $state("");
@@ -33,7 +38,7 @@
   $effect(() => {
     const w = want;
     probe = undefined;
-    if (!webcodecs) return;
+    if (!webcodecs || !restored) return;
     let current = true;
     probeEncoders(w.fps, w.bitrate, w.codec, w.accel).then((s) => { if (current) probe = s; });
     return () => { current = false; };
@@ -47,10 +52,8 @@
 
   async function start() {
     note = ""; starting = true;
-    let shared: PanelCapture | null = null;
     try {
-      shared = await client.capture.start({ fps, width: W, height: H });
-      lifetime.signal.throwIfAborted();
+      const shared = await client.capture.start({ fps, width: W, height: H });
       handle = await startStream({
         client, capture: shared, signal: lifetime.signal, fps, bitrate: mbps * 1e6, codec, accel,
         onEncoder: (e) => (running = e),
@@ -59,7 +62,6 @@
         onStop: (r) => { note = `stopped: ${r}`; handle = null; stats = null; running = null; },
       });
     } catch (e) {
-      void shared?.stop().catch(() => {});
       note = e instanceof Error ? e.message : String(e);
       handle = null; running = null;
     } finally {
@@ -91,22 +93,22 @@
         <h3 id="pc-encode">Capture and encoding</h3>
         <div class="grid">
           <label class="field small">Frame rate
-            <select id="pc-fps" bind:value={fps} disabled={starting}>
-              <option value={60}>60 fps</option><option value={100}>100 fps</option>
+            <select id="pc-fps" bind:value={fps} onchange={remember} disabled={starting || !restored}>
+              {#each FPS as n (n)}<option value={n}>{n} fps</option>{/each}
             </select>
           </label>
           <label class="field small">Bitrate
-            <select id="pc-mbps" bind:value={mbps} disabled={starting}>
-              <option value={10}>10 Mbit/s</option><option value={20}>20 Mbit/s</option><option value={40}>40 Mbit/s</option>
+            <select id="pc-mbps" bind:value={mbps} onchange={remember} disabled={starting || !restored}>
+              {#each MBPS as n (n)}<option value={n}>{n} Mbit/s</option>{/each}
             </select>
           </label>
           <label class="field small">Codec
-            <select id="pc-codec" bind:value={codec} disabled={starting}>
+            <select id="pc-codec" bind:value={codec} onchange={remember} disabled={starting || !restored}>
               <option value="auto">Auto (H.265, else H.264)</option><option value="h264">H.264</option><option value="hevc">H.265</option>
             </select>
           </label>
           <label class="field small">Encoder
-            <select id="pc-accel" bind:value={accel} disabled={starting}>
+            <select id="pc-accel" bind:value={accel} onchange={remember} disabled={starting || !restored}>
               <option value="auto">Auto (hardware, else software)</option><option value="hardware">Hardware</option><option value="software">Software</option>
             </select>
           </label>

@@ -49,8 +49,8 @@ the pointer position and shape Desktop Duplication reports (monochrome, colour a
 `on` always, `off` never. `cargo run -p eyepiece-capture --example dxgi-cursor -- auto 5 [output]` shows
 which case a machine is in.
 
-Stdin (both modes): `i` force an IDR, `q` quit (each + Enter). Ctrl-C quits cleanly
-(twice: hard). `--dump out.h264` also writes the exact Annex-B stream; `--no-connect
+Stdin (command-line mode; with `--rpc` it carries the protocol): `i` force an IDR, `q` quit
+(each + Enter). Ctrl-C quits cleanly (twice: hard). `--dump out.h264` also writes the exact Annex-B stream; `--no-connect
 --duration 10` encodes without a bridge (command-line mode). See `pcdisplay --help` for all
 options (`--fps` default 100 = goggles panel, `--bitrate` default 20M, `--sync
 vblank|poll|timer`, `--reconnect`, `--host` for a directly reachable bridge, …).
@@ -73,6 +73,8 @@ converter (debugging).
 Stereo streaming to the goggles is not available: it would need a GFX1 plane on VOP1, which does not exist.
 `--stereo --no-connect` still encodes side-by-side video (2560x720, at most 60 fps) without a goggles
 connection.
+
+The Goggles N3 cannot show stereo: it has one screen.
 
 ## See also
 

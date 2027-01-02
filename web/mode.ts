@@ -18,5 +18,6 @@ export type Phase = "idle" | "starting" | "streaming";
 /** The program's session phase (see rpc.md) as the panel's. */
 export function programPhase(phase: string): Phase {
   if (phase === "running") return "streaming";
-  return phase === "starting" || phase === "stopping" ? "starting" : "idle";
+  // "connecting": the program runs but has not said yet whether it streams
+  return phase === "connecting" || phase === "starting" || phase === "stopping" ? "starting" : "idle";
 }

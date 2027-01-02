@@ -1,11 +1,12 @@
 {
+  "$schema": "https://raw.githubusercontent.com/tinkerglass-org/tinkerglass/refs/heads/main/contract/mod.schema.json",
   "schema": 3,
   "sdk": "^1.7.0",
   "id": "pcdisplay",
   "name": "PC Display",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "summary": "Use the goggles as a PC monitor over USB.",
-  "description": "Shows an H.264/HEVC stream from the PC on the goggles' video plane with hardware decoding. Start it from More → tinkerglass → Mods → PC Display with OK on the page's first row, then connect from the tinkerglass app.",
+  "description": "Shows an H.264/HEVC stream from the PC on the goggles' video plane with hardware decoding. Start it from the PC Display row in Select Aircraft, or from More → tinkerglass → Mods → PC Display with OK on the page's first row, then connect from the tinkerglass app.",
   "images": [
     "docs/screenshots/waiting.png",
     "docs/screenshots/settings.png"
@@ -27,7 +28,8 @@
     "issues": "https://github.com/tinkerglass-org/tinkerglass-mod-pcdisplay/issues"
   },
   "platforms": {
-    "zv902": "1.0.1600"
+    "zv902": "1.0.1600",
+    "zv300": "1.0.1500"
   },
   "requires": {
     "core.display": "^1.0.0"
@@ -35,11 +37,17 @@
   "maturity": "stable",
   "default": true,
   "capabilities": [
+    "adds a PC Display row to the stock Select Aircraft menu",
     "video plane",
     "hides the UI while streaming",
     "grabs the buttons"
   ],
   "build": {
+    "preload": {
+      "src": [
+        "aircraft_row.c"
+      ]
+    },
     "protos": [
       {
         "proto": "eyepiece-rpc.proto",
@@ -76,6 +84,7 @@
   },
   "assets": [
     "assets/icon.rgba",
+    "assets/tile.rgba",
     "LICENSE",
     "NOTICE",
     "THIRD-PARTY-NOTICES"
@@ -104,15 +113,21 @@
   "host": {
     "linux-x64": {
       "file": "pcdisplay-linux-x64.tar.gz",
-      "run": ["./usr/bin/pcdisplay"]
+      "run": [
+        "./usr/bin/pcdisplay"
+      ]
     },
     "win32-x64": {
       "file": "pcdisplay-win32-x64.tar.gz",
-      "run": ["./pcdisplay.exe"]
+      "run": [
+        "./pcdisplay.exe"
+      ]
     },
     "darwin-arm64": {
       "file": "pcdisplay-darwin-arm64.tar.gz",
-      "run": ["./PCDisplay.app/Contents/MacOS/pcdisplay"]
+      "run": [
+        "./PCDisplay.app/Contents/MacOS/pcdisplay"
+      ]
     }
   }
 }

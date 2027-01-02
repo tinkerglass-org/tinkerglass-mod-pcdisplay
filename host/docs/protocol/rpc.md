@@ -32,8 +32,8 @@ bridge protocol. Differences:
 - A request needs a nonempty UTF-8 `Envelope.id` of at most 256 bytes. The reply copies
   it. Events that were not requested (log, metrics, preview and state changes)
   omit the ID.
-- A malformed frame, a bad length, an empty ID or a non-RPC message ends the program
-  without a reply.
+- A request without an ID is carried out as well, but its reply has no ID either.
+- A malformed frame, a bad length or a non-RPC message ends the program without a reply.
 
 ## Commands and replies
 
@@ -164,8 +164,8 @@ video.
   the preview source was created, and `packed_alpha` when colour is on the left half and
   grayscale alpha on the right. A `discontinuity` requires the decoder to reset.
 - A subscriber must wait for a keyframe after `discontinuity` or a gap. pcdisplay drops
-  preview frames for slow subscribers instead of blocking the stream and asks for a new
-  keyframe.
+  preview frames for slow subscribers instead of blocking the stream, and goes on with the
+  stream's next keyframe. It does not ask for one.
 
 ## Security
 

@@ -19,5 +19,5 @@ test("the program's phases map to the panel's", () => {
   assert.equal(programPhase("starting"), "starting");
   assert.equal(programPhase("stopping"), "starting");
   assert.equal(programPhase("idle"), "idle");
-  assert.equal(programPhase("connecting"), "idle");
+  assert.equal(programPhase("connecting"), "starting");
 });

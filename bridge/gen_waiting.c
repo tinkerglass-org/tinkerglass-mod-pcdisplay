@@ -1,30 +1,47 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/*
- * gen_waiting.c — host tool for gen_waiting.sh: renders the bridge's "waiting
- * for the PC" screen (same 5x7 font as fbtext.c) as one raw 1920x1080 BGRA
- * frame on stdout. Argument: 1 = with the "press Back" hint.
- */
+/* Render the waiting card as one raw BGRA frame for gen_waiting.sh. */
 #include <stdio.h>
 #include <stdlib.h>
-#include <stdint.h>
 
-int fbtext_width(const char *s, int scale);
-void fbtext_draw(uint8_t *slot, int fw, int fh, int x, int y, int scale, const char *s, uint32_t bgra);
+#include "tg_ui.h"
 
 int main(int argc, char **argv) {
-    const int w = 1920, h = 1080, cy = h / 2;
-    int back = argc > 1 && atoi(argv[1]);
-    static const char *L1 = "TINKERGLASS - WAITING FOR THE PC";
-    static const char *L2 = "ON THE PC: OPEN PC DISPLAY IN THE TINKERGLASS APP";
-    const char *L3 = back ? "PRESS BACK TO EXIT" : "";
-    uint32_t *px = calloc((size_t)w * h, 4);
-    if (!px) return 1;
-    for (size_t i = 0; i < (size_t)w * h; i++) px[i] = 0xff000000u;
-    uint8_t *s = (uint8_t *)px;
-    /* big enough to read through the lenses: 40x56 px title, 25x35 px hints */
-    fbtext_draw(s, w, h, (w - fbtext_width(L1, 8)) / 2, cy - 140, 8, L1, 0xffffffffu);
-    fbtext_draw(s, w, h, (w - fbtext_width(L2, 5)) / 2, cy + 10, 5, L2, 0xffc8c8c8u);
-    fbtext_draw(s, w, h, (w - fbtext_width(L3, 5)) / 2, cy + 90, 5, L3, 0xffc8c8c8u);
-    fwrite(px, 4, (size_t)w * h, stdout);
-    return 0;
+    const int back = argc > 1 && atoi(argv[1]);
+    tg_ui *ui = tg_ui_open_canvas("pcdisplay-waiting");
+    if (!ui) {
+        fprintf(stderr, "cannot open waiting card canvas\n");
+        return 1;
+    }
+
+    tg_ui_gradient(ui, 0xff000000u, 0xff000000u);
+    const int w = 1040, h = 420, x = (TG_UI_W - w) / 2, y = (TG_UI_H - h) / 2;
+    const int pad = 56, step = 66;
+    uint32_t text = tg_ui_color(ui, TG_PAL_TEXT), muted = tg_ui_color(ui, TG_PAL_MUTED);
+    uint32_t accent = tg_ui_color(ui, TG_PAL_ACCENT);
+    tg_ui_rect(ui, x, y, w, h, 34, tg_ui_color(ui, TG_PAL_CARD));
+    tg_ui_outline(ui, x, y, w, h, 34, 3, tg_ui_color(ui, TG_PAL_CARD_EDGE));
+
+    int cy = y + 40;
+    tg_ui_text(ui, TG_FONT_TITLE, x + pad, cy, "PC Display is ready", text);
+    cy += tg_ui_line_height(ui, TG_FONT_TITLE) + 26;
+    const char *steps[] = {
+        "Connect the goggles to your computer with USB",
+        "Open PC Display in the tinkerglass app",
+        "Start streaming your screen",
+    };
+    for (int i = 0; i < 3; i++) {
+        char number[2] = { (char)('1' + i), 0 };
+        int d = 44, cx = x + pad, ty = cy + i * step;
+        tg_ui_rect(ui, cx, ty, d, d, d / 2, accent);
+        tg_ui_text(ui, TG_FONT_STRONG, cx + (d - tg_ui_text_width(ui, TG_FONT_STRONG, number)) / 2,
+                   ty + (d - tg_ui_line_height(ui, TG_FONT_STRONG)) / 2, number, tg_ui_color(ui, TG_PAL_ACCENT_INK));
+        tg_ui_text(ui, TG_FONT_BODY, cx + d + 24, ty + (d - tg_ui_line_height(ui, TG_FONT_BODY)) / 2, steps[i], text);
+    }
+    if (back) tg_ui_text(ui, TG_FONT_SMALL, x + pad, cy + 3 * step + 10, "Press Back to exit.", muted);
+
+    size_t pixels = (size_t)TG_UI_W * TG_UI_H;
+    int ok = fwrite(tg_ui_pixels(ui), sizeof(uint32_t), pixels, stdout) == pixels && fflush(stdout) == 0;
+    tg_ui_close(ui);
+    if (!ok) fprintf(stderr, "cannot write waiting card frame\n");
+    return ok ? 0 : 1;
 }
