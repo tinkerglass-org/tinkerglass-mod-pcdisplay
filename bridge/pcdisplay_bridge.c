@@ -697,13 +697,25 @@ static const char *hide_path(int which) {
 
 static int ui_busy_now(void) { return access(hide_path(2), F_OK) == 0; }
 
+/* 1 while the aircraft's picture could not be seen, or not start, with ours there: VIDEO0 is the plane it needs, and
+ * an opaque pane as large as the panel lies over it. */
+static int hides_aircraft(void) {
+    pthread_mutex_lock(&g_q_mu);
+    const eyepiece_rpc_v1_Pane *p = &g_config.pane;
+    int hides = !g_pane_active || (p->format == eyepiece_rpc_v1_PaneFormat_PANE_OPAQUE_BGRA &&
+                                   p->width >= (uint32_t)opt_fb_w && p->height >= (uint32_t)opt_fb_h);
+    pthread_mutex_unlock(&g_q_mu);
+    return hides;
+}
+
 /* The lease line: GUI alpha and the keys the bridge takes from a shown UI. Always the same
  * length, rewritten in place, so core.display never reads a short or empty line. */
 static void lease_write(int fd) {
     char keys[16] = "", b[64];
     if (g_ht_on) snprintf(keys, sizeof keys, "%d", KEY_ENTER);
     if (opt_back) snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%s%d", keys[0] ? "," : "", KEY_BACK);
-    int n = snprintf(b, sizeof b, "%d alpha=%d keys=%s", (int)getpid(), g_gui_alpha, keys);
+    /* aircraft=close: end us when an aircraft connects, also while the GUI shows (hidden, core.display does it anyway) */
+    int n = snprintf(b, sizeof b, "%d alpha=%d keys=%s%s", (int)getpid(), g_gui_alpha, keys, hides_aircraft() ? " aircraft=close" : "");
     memset(b + n, ' ', sizeof b - 1 - (size_t)n);
     b[sizeof b - 1] = '\n';
     (void)!pwrite(fd, b, sizeof b, 0);
@@ -935,6 +947,7 @@ static void serve_client(int fd, int stream) {
             tx(&reply);
             if (status == EP_CONFIGURE_READY) {
                 configured = 1;
+                if (g_hide_fd >= 0) lease_write(g_hide_fd);   /* whether it hides the aircraft's picture */
                 uint32_t width = 0, height = 0;
                 ep_config_frame_size(&request, (uint16_t)opt_fb_w, (uint16_t)opt_fb_h, &width, &height);
                 vlog("configure: %ux%u %s%s", width, height,
