@@ -427,6 +427,22 @@ pub(crate) fn build_source(a: &Args) -> Result<SourceKind, String> {
     })
 }
 
+/// Was the app bundle opened (Finder, Launchpad, `open`) instead of its program run? A stream started that way could
+/// not be seen or stopped: the bundle has no window and no Dock icon, and nothing reads the keys. launchd starts an
+/// opened app; `tg run`, a terminal and scripts start the same program themselves.
+#[cfg(any(target_os = "macos", test))]
+fn opened_as_app(exe: &std::path::Path, options: usize, parent: i32) -> bool {
+    options == 0 && parent == 1 && exe.parent().is_some_and(|dir| dir.ends_with("Contents/MacOS"))
+}
+
+#[cfg(target_os = "macos")]
+fn explain_app() {
+    const TEXT: &str = "PC Display is started from the tinkerglass app: open its PC Display panel.\n\n\
+        In a terminal, run: tg run pcdisplay";
+    let script = format!("display dialog \"{}\" with title \"PC Display\" buttons {{\"OK\"}} default button 1", TEXT.replace('\n', "\\n"));
+    let _ = std::process::Command::new("osascript").args(["-e", &script]).status();
+}
+
 /// The `pcdisplay` binary.
 pub fn main() {
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--rpc")) {
@@ -435,6 +451,15 @@ pub fn main() {
             std::process::exit(1);
         }
         return;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        // macOS may pass the process serial number (-psn_…) to an opened app
+        let options = std::env::args_os().skip(1).filter(|a| !a.to_string_lossy().starts_with("-psn_")).count();
+        if std::env::current_exe().is_ok_and(|exe| opened_as_app(&exe, options, unsafe { libc::getppid() })) {
+            explain_app();
+            return;
+        }
     }
     let a = Args::parse();
     let log = log_fn();
@@ -701,6 +726,15 @@ fn real_main(a: Args, log: LogFn) -> Result<(), String> {
 mod tests {
     use super::*;
     use clap::CommandFactory;
+
+    #[test]
+    fn only_an_app_opened_without_options_explains_itself() {
+        let app = std::path::Path::new("/Applications/PCDisplay.app/Contents/MacOS/pcdisplay");
+        assert!(opened_as_app(app, 0, 1));
+        assert!(!opened_as_app(app, 1, 1));      // pcdisplay --rpc
+        assert!(!opened_as_app(app, 0, 4321));   // tg run, a terminal, a script
+        assert!(!opened_as_app(std::path::Path::new("/usr/local/bin/pcdisplay"), 0, 1));
+    }
 
     #[test]
     fn default_encoder_selection_and_tuning_match_reference() {

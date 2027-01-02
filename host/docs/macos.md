@@ -24,6 +24,9 @@ target/release/pcdisplay --encoder videotoolbox --fps 60 --cursor
 target/release/pcdisplay --display-id 1 --encoder videotoolbox         # an ID from --list
 ```
 
+The packaged app has no window of its own: opened from Finder, it only says to use the tinkerglass app or
+`tg run pcdisplay`.
+
 Grant your terminal (or the packaged app) permission in **System Settings > Privacy & Security > Screen &
 System Audio Recording**, then restart it. macOS can blank protected content. The first available display is
 used unless `--display-id` is given.
