@@ -24,7 +24,8 @@ pub struct DxgiCapture {
     device: ID3D11Device,
     ctx: ID3D11DeviceContext,
     output: IDXGIOutput1,
-    dup: IDXGIOutputDuplication,
+    dup: Option<IDXGIOutputDuplication>,
+    retries: u8,
     staging: Option<(ID3D11Texture2D, u32, u32)>,
     pacer: Pacer,
     qpc_freq: i64,
@@ -80,7 +81,7 @@ impl DxgiCapture {
             let od = out.GetDesc().map_err(e)?;
             let r = od.DesktopCoordinates;
             let desc = format!("dxgi adapter {adapter} output {output_idx} {}x{}", r.right - r.left, r.bottom - r.top);
-            Ok(DxgiCapture { device, ctx, output, dup, staging: None, pacer: Pacer::new(fps, None), qpc_freq: qpc_freq(), desc,
+            Ok(DxgiCapture { device, ctx, output, dup: Some(dup), retries: 0, staging: None, pacer: Pacer::new(fps, None), qpc_freq: qpc_freq(), desc,
                 cursor, shape: None, pointer: (0, 0, false), drawn: None, origin: (r.left, r.top) })
         }
     }
@@ -113,12 +114,12 @@ impl DxgiCapture {
 
 impl DxgiCapture {
     /// The pointer shape of this frame (only reported when it changed); keeps the old one on error.
-    unsafe fn pointer_shape(&mut self, size: u32) -> Option<PointerShape> {
+    unsafe fn pointer_shape(&mut self, dup: &IDXGIOutputDuplication, size: u32) -> Option<PointerShape> {
         let mut data = vec![0u8; size as usize];
         let mut required = 0u32;
         let mut shape = DXGI_OUTDUPL_POINTER_SHAPE_INFO::default();
         let result =
-            unsafe { self.dup.GetFramePointerShape(size, data.as_mut_ptr().cast(), &mut required, &mut shape) };
+            unsafe { dup.GetFramePointerShape(size, data.as_mut_ptr().cast(), &mut required, &mut shape) };
         if result.is_err() {
             return self.shape.take();
         }
@@ -159,28 +160,32 @@ impl DxgiCapture {
     }
 }
 
-impl Capture for DxgiCapture {
-    fn next_frame(&mut self, force: bool) -> Result<Option<Frame>, String> {
+impl DxgiCapture {
+    // Drop the old duplication before DuplicateOutput. Return to the capture loop between
+    // attempts so a mode switch cannot block stop requests or spin on an invalid handle.
+    fn retry(&mut self, operation: &str, error: windows::core::Error) -> Result<Option<Frame>, String> {
+        if self.retries >= 30 {
+            return Err(format!("DXGI {operation} after 30 recovery attempts: {error}"));
+        }
+        self.retries += 1;
+        self.staging = None;
+        self.shape = None;
+        self.pointer = (0, 0, false);
+        self.drawn = None;
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        Ok(None)
+    }
+
+    fn read_acquired(&mut self, dup: &IDXGIOutputDuplication, info: DXGI_OUTDUPL_FRAME_INFO,
+                     res: Option<IDXGIResource>, force: bool) -> Result<Option<Frame>, String> {
         unsafe {
-            let mut info = DXGI_OUTDUPL_FRAME_INFO::default();
-            let mut res: Option<IDXGIResource> = None;
-            match self.dup.AcquireNextFrame(100, &mut info, &mut res) {
-                Ok(()) => {}
-                Err(e) if e.code() == DXGI_ERROR_WAIT_TIMEOUT => return Ok(None),
-                Err(e) if e.code() == DXGI_ERROR_ACCESS_LOST => {
-                    // mode change / secure desktop: recreate the duplication
-                    self.dup = self.output.DuplicateOutput(&self.device).map_err(|e| format!("DXGI: {e}"))?;
-                    return Ok(None);
-                }
-                Err(e) => return Err(format!("AcquireNextFrame: {e}")),
-            }
             let mouse = info.LastMouseUpdateTime != 0;
             if mouse {
                 let p = info.PointerPosition;
                 self.pointer = (p.Position.x, p.Position.y, p.Visible.as_bool());
             }
             if info.PointerShapeBufferSize > 0 {
-                self.shape = self.pointer_shape(info.PointerShapeBufferSize);
+                self.shape = self.pointer_shape(dup, info.PointerShapeBufferSize);
             } else if self.shape.is_none() && self.cursor != CursorMode::Off {
                 // Desktop Duplication reports the pointer only once it moves: until then, ask the
                 // window manager (also the shape, at its own size, until Duplication sends one)
@@ -223,8 +228,50 @@ impl Capture for DxgiCapture {
             } else {
                 None
             };
-            let _ = self.dup.ReleaseFrame();
             Ok(result)
+        }
+    }
+}
+
+impl Capture for DxgiCapture {
+    fn next_frame(&mut self, force: bool) -> Result<Option<Frame>, String> {
+        unsafe {
+            let dup = match self.dup.take() {
+                Some(dup) => dup,
+                None => {
+                    let dup = match self.output.DuplicateOutput(&self.device) {
+                        Ok(dup) => dup,
+                        Err(e) => return self.retry("DuplicateOutput", e),
+                    };
+                    if let Ok(desc) = self.output.GetDesc() {
+                        self.origin = (desc.DesktopCoordinates.left, desc.DesktopCoordinates.top);
+                    }
+                    dup
+                }
+            };
+            let mut info = DXGI_OUTDUPL_FRAME_INFO::default();
+            let mut res = None;
+            match dup.AcquireNextFrame(100, &mut info, &mut res) {
+                Ok(()) => {}
+                Err(e) if e.code() == DXGI_ERROR_WAIT_TIMEOUT => {
+                    self.dup = Some(dup);
+                    return Ok(None);
+                }
+                Err(e) if e.code() == DXGI_ERROR_ACCESS_LOST || e.code() == DXGI_ERROR_INVALID_CALL => {
+                    drop(dup);
+                    return self.retry("AcquireNextFrame", e);
+                }
+                Err(e) => return Err(format!("AcquireNextFrame: {e}")),
+            }
+            // Release every acquired frame, including skipped frames and failed readbacks.
+            let result = self.read_acquired(&dup, info, res, force);
+            if let Err(e) = dup.ReleaseFrame() {
+                drop(dup);
+                return self.retry("ReleaseFrame", e);
+            }
+            self.dup = Some(dup);
+            self.retries = 0;
+            result
         }
     }
     fn describe(&self) -> String {
@@ -232,6 +279,32 @@ impl Capture for DxgiCapture {
     }
     fn refresh_hz(&self) -> Option<f64> {
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "requires a Windows desktop with DXGI output 0"]
+    fn recovers_from_an_outstanding_frame() {
+        let mut capture = DxgiCapture::open(0, 0, 60.0, CursorMode::Off).unwrap();
+        let mut info = DXGI_OUTDUPL_FRAME_INFO::default();
+        let mut res = None;
+        // Simulate a lost ReleaseFrame. The next acquire must invalidate the duplication.
+        unsafe { capture.dup.as_ref().unwrap().AcquireNextFrame(2000, &mut info, &mut res) }.unwrap();
+        drop(res);
+        assert!(capture.next_frame(true).unwrap().is_none());
+        assert!(capture.dup.is_none());
+        assert_eq!(capture.retries, 1);
+        for _ in 0..15 {
+            if capture.next_frame(true).unwrap().is_some() {
+                assert_eq!(capture.retries, 0);
+                return;
+            }
+        }
+        panic!("no frame after DXGI recovery");
     }
 }
 
