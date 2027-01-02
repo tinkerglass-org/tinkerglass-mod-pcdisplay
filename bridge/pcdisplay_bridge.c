@@ -796,11 +796,19 @@ static int pane_active_now(void) {
     return active;
 }
 
+/* Side by side needs a screen for each eye. The Goggles N3 has one: its display HAL takes the 3D
+ * timing and both halves without an error, frames count as shown, and the screen stays black. */
+static int two_screens(void) { return strcmp(TG_PLATFORM, "zv300") != 0; }
+
 /* Validate a Configure, take what a new GFX1 session needs, and have the decoder thread
  * apply it. Anything but READY or FAILED leaves the active stream as it was. */
 static uint32_t configure(const eyepiece_rpc_v1_Configure *request, int pane_supported) {
     if (!ep_config_valid(request, (uint16_t)opt_fb_w, (uint16_t)opt_fb_h)) return EP_CONFIGURE_INVALID;
     if (!opt_video || (request->has_pane && !pane_supported)) return EP_CONFIGURE_UNSUPPORTED;
+    if (request->layout == eyepiece_rpc_v1_StreamLayout_LAYOUT_SBS && !two_screens()) {
+        vlog("configure: stereo needs a screen for each eye, these goggles have one");
+        return EP_CONFIGURE_UNSUPPORTED;
+    }
     if (!request->has_pane && request->layout == eyepiece_rpc_v1_StreamLayout_LAYOUT_SBS &&
         !(opt_video && opt_hw_tune.direct_vops))
         return EP_CONFIGURE_UNSUPPORTED;
@@ -858,7 +866,7 @@ static void serve_client(int fd, int stream) {
     /* Stereo only while the VIDEO0 decoder can still become (or already is) side by side: a
      * menu-launched bridge has opened it mono for the waiting screen, and it is never reopened. */
     pthread_mutex_lock(&g_q_mu);
-    int stereo = opt_video && opt_hw_tune.direct_vops &&
+    int stereo = opt_video && opt_hw_tune.direct_vops && two_screens() &&
                  (!g_configured || (!g_config.has_pane && g_config.layout == eyepiece_rpc_v1_StreamLayout_LAYOUT_SBS));
     pthread_mutex_unlock(&g_q_mu);
     /* GUI alpha through core.display's lease; nothing is kept across connections */
