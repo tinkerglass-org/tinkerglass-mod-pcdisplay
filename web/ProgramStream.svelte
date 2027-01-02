@@ -1,6 +1,8 @@
 <script module lang="ts">
   // One program runs at a time: a start right after leaving this mode waits for the old one to end.
   let leaving: Promise<unknown> = Promise.resolve();
+  /** Resolves when the program of a panel that left this mode has ended. */
+  export const programEnded = () => leaving;
 </script>
 
 <script lang="ts">
@@ -29,10 +31,10 @@
       const socket = new Engine(await client.launchHost!(["--rpc"]));
       if (closed) { leaving = socket.stop(); return; }
       engine = { socket, storage };
-      void socket.ended.then((why) => { engine = null; note = why; onphase("idle"); });
+      void socket.ended.then((why) => { engine = null; note = why; if (!closed) onphase("idle"); });
     } catch (e) {
       note = e instanceof Error ? e.message : String(e);
-      onphase("idle");
+      if (!closed) onphase("idle");
     } finally {
       launching = false;
     }

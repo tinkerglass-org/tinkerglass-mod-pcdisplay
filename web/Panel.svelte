@@ -2,17 +2,19 @@
   // PC Display panel: use the goggles as a PC monitor. Two ways to stream, picked here: the PC Display program (the
   // desktop app runs it; lower latency, any GPU, opentrack output) or this page (the app captures the screen, WebCodecs
   // encodes it). One stream at a time.
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import type { PanelClient } from "#tg/panel";
   import BrowserStream from "./BrowserStream.svelte";
   import { MODE_KEY, resolveMode, type Mode, type Phase } from "./mode.ts";
-  import ProgramStream from "./ProgramStream.svelte";
+  import ProgramStream, { programEnded } from "./ProgramStream.svelte";
 
   let { client }: { client: PanelClient } = $props();
   const hasProgram = $derived(!!client.launchHost);
 
   // undefined until the saved choice is read
   let mode = $state<Mode | undefined>();
+  // the mode being switched to, while the program of the old one ends
+  let next = $state<Mode | undefined>();
   let phase = $state<Phase>("idle");
   let note = $state("");
 
@@ -20,10 +22,15 @@
     mode = resolveMode(await client.getPreference(MODE_KEY).catch(() => null), hasProgram);
   });
 
-  function choose(next: Mode) {
-    mode = next;
+  async function choose(chosen: Mode) {
+    client.setPreference(MODE_KEY, chosen).catch((e: Error) => { note = `Choice not kept: ${e.message}`; });
+    next = chosen;
+    mode = undefined;
+    await tick();
+    await programEnded().catch(() => {});
     phase = "idle";
-    client.setPreference(MODE_KEY, next).catch((e: Error) => { note = `Choice not kept: ${e.message}`; });
+    mode = next;
+    next = undefined;
   }
 
   // a stream that runs or starts holds the one stream: leaving the mode would end it
@@ -43,9 +50,9 @@
           <span class="eyebrow" id="pc-mode-label">Streaming mode</span>
           <select
             id="pc-mode"
-            value={mode}
+            value={mode ?? next}
             disabled={mode === undefined || switching}
-            onchange={(e) => choose(e.currentTarget.value as Mode)}
+            onchange={(e) => void choose(e.currentTarget.value as Mode)}
           >
             <option value="program">PC Display program</option>
             <option value="browser">This page (browser capture)</option>
