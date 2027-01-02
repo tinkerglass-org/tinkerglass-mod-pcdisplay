@@ -83,7 +83,8 @@ in [bridge/gen](bridge/gen), which is committed (`./tg dev build` only needs the
 stale copy). The panel's [web/wire.ts](web/wire.ts) codes the few messages it uses by hand.
 
 A client configures the stream first (`Configure`: codec, layout, optional pane) and sends
-video after the acknowledgement. What this bridge offers (`Info.flags`): stereo (side by side),
+video after the acknowledgement. What this bridge offers (`Info.flags`): stereo (side by side;
+not on the Goggles N3, which has one screen),
 and, when started with `-1` (PC sessions), GFX1 panes (packed alpha, opaque) with live
 reconfiguration and pane opacity; and GUI alpha (`GuiAlpha`: the UI's opacity over the picture,
 through `core.display`'s lease) whenever it holds the lease. Nothing outlives a connection: a
