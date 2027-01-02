@@ -1,0 +1,8 @@
+{
+  "$schema": "https://raw.githubusercontent.com/tinkerglass-org/tinkerglass/refs/heads/main/contract/mod-contract.schema.json",
+  "$comment": "The PC Display mod's own values (bridge/*.c).",
+  "bridge": {
+    "$comment": "screens: the goggles' screens. Stereo (side by side) needs 2, one per eye.",
+    "screens": { "zv902": 2, "zv300": 1 }
+  }
+}

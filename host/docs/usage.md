@@ -76,6 +76,8 @@ Stereo streaming to the goggles is not available: it would need a GFX1 plane on 
 `--stereo --no-connect` still encodes side-by-side video (2560x720, at most 60 fps) without a goggles
 connection.
 
+The Goggles N3 cannot show stereo: it has one screen.
+
 ## See also
 
 - [Picture in picture and transparency](pip-and-transparency.md)

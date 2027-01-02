@@ -2,15 +2,13 @@
 // build, null decoder: every access unit counts as shown).
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { rmSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { createServer, Socket } from "node:net";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { after, test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { CAP, CODEC, CONFIGURE, CONTROL, EP_VERSION, RecordReader, decode, encode, type Incoming } from "../web/wire.ts";
 import { killAll, tmpDir } from "../../../host/leftovers.ts";
 
-const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const TMP = tmpDir("wire-");
 let bridge: ChildProcess | undefined;
 after(async () => { await killAll([bridge]); rmSync(TMP, { recursive: true, force: true }); });
@@ -63,11 +61,13 @@ async function freePort(): Promise<number> {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 test("the bridge answers the panel's codec: Info, Configure acknowledged, Video shown", { skip: !hasCc && "needs Linux and gcc", timeout: 60_000 }, async () => {
-  execFileSync(join(REPO, "mods/pcdisplay/bridge/build.sh"), [TMP], { stdio: "ignore" });
+  execFileSync(resolve(import.meta.dirname, "../bridge/build.sh"), [TMP], { stdio: "ignore" });
   const port = await freePort();
+  const run = join(TMP, "pcdisplay");
+  mkdirSync(run);
   // -N: null decoder (every access unit is "shown"), -H: no head tracking, -1: one client
   bridge = spawn(join(TMP, "pcdisplay_bridge_host"), ["-N", "-H", "-1", "-p", String(port), "-l", "-"],
-    { env: { ...process.env, TG_RUN_DIR: TMP }, stdio: "ignore" });
+    { env: { ...process.env, TG_RUN_ROOT: TMP, TG_RUN_DIR: run }, stdio: "ignore" });
   let sock: Socket | null = null;
   for (let i = 0; i < 100 && !sock; i++) {
     sock = await new Promise<Socket | null>((ok) => {

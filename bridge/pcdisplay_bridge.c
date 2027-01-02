@@ -39,6 +39,7 @@
 #include <sys/system_properties.h>
 #endif
 #include "bridge.h"
+#include "../gen/tg_pcdisplay_contract.h"
 #include "tg_contract.h"
 #include "tg_status.h"
 #include "tg_stream.h"
@@ -342,6 +343,10 @@ static void on_pose(float yaw, float pitch, float roll) {
 static void *pose_thread(void *arg) {
     (void)arg;
     while (!g_exit) usleep(4000);
+    /* The goggles' UI, warnings included, stays hidden until this process ends. If something here never
+     * returns (a Configure waits for the decoder thread, that one for DJI's library), end as after a
+     * crash. A PC session (-1) may need longer for its pane.               */
+    alarm(opt_once ? 15 : 5);
     /* signals may land on any thread: make sure accept()/recv() wake up   */
     if (g_ls >= 0) shutdown(g_ls, SHUT_RDWR);
     pthread_mutex_lock(&g_tx_mu);
@@ -386,7 +391,11 @@ static void *key_thread(void *arg) {
         { .fd = open_input("gpio_keys", "/dev/input/event0"), .events = POLLIN },
         { .fd = open_input("omc_keys",  "/dev/input/event3"), .events = POLLIN },
     };
-    if (pf[0].fd < 0) { vlog("keys: cannot open gpio_keys: %s", strerror(errno)); return NULL; }
+    if (pf[0].fd < 0) {
+        vlog("keys: cannot open gpio_keys: %s", strerror(errno));
+        if (opt_back) g_exit = 1;               /* Back could not end it: don't hide the UI */
+        return NULL;
+    }
     vlog("keys: reading the buttons (gpio_keys%s)", pf[1].fd >= 0 ? " + omc_keys" : "");
     uint64_t t_start = now_us(), t_down = 0;
     while (!g_exit) {
@@ -572,16 +581,6 @@ static uint32_t apply_configuration(hwdec_t **hw, eyepiece_rpc_v1_Configure *hw_
     return EP_CONFIGURE_READY;
 }
 
-static void close_connection(void) {
-    pthread_mutex_lock(&g_tx_mu);
-    if (g_cfd >= 0) shutdown(g_cfd, SHUT_RDWR);      /* serve_client cleans up */
-    pthread_mutex_unlock(&g_tx_mu);
-    pthread_mutex_lock(&g_q_mu);
-    q_clear_locked();
-    g_need_key = 1;
-    pthread_mutex_unlock(&g_q_mu);
-}
-
 static void *decode_thread(void *arg) {
     (void)arg;
     hwdec_t *hw = NULL;
@@ -643,10 +642,11 @@ static void *decode_thread(void *arg) {
             if (!a.key) { free(a.buf); continue; }      /* (re)start on an IDR */
             hw = open_decoder(&config);
             if (!hw) {
-                /* Nothing was acquired. Close this connection; the next Configure retries. */
-                vlog("hwdec: cannot open decoder; closing connection");
+                /* No picture (VIDEO0 is taken, no decoder, no memory): the UI must not stay hidden
+                 * behind nothing. Also when it was only the waiting screen. */
+                vlog("hwdec: cannot open decoder; exiting");
                 free(a.buf);
-                close_connection();
+                g_exit = 1;
                 continue;
             }
             hw_config = config;
@@ -797,11 +797,19 @@ static int pane_active_now(void) {
     return active;
 }
 
+/* Side by side needs a screen for each eye. The Goggles N3 has one: its display HAL takes the 3D
+ * timing and both halves without an error, frames count as shown, and the screen stays black. */
+static int two_screens(void) { return TG_BRIDGE_SCREENS == 2; }
+
 /* Validate a Configure, take what a new GFX1 session needs, and have the decoder thread
  * apply it. Anything but READY or FAILED leaves the active stream as it was. */
 static uint32_t configure(const eyepiece_rpc_v1_Configure *request, int pane_supported) {
     if (!ep_config_valid(request, (uint16_t)opt_fb_w, (uint16_t)opt_fb_h)) return EP_CONFIGURE_INVALID;
     if (!opt_video || (request->has_pane && !pane_supported)) return EP_CONFIGURE_UNSUPPORTED;
+    if (request->layout == eyepiece_rpc_v1_StreamLayout_LAYOUT_SBS && !two_screens()) {
+        vlog("configure: stereo needs a screen for each eye, these goggles have one");
+        return EP_CONFIGURE_UNSUPPORTED;
+    }
     if (!request->has_pane && request->layout == eyepiece_rpc_v1_StreamLayout_LAYOUT_SBS &&
         !(opt_video && opt_hw_tune.direct_vops))
         return EP_CONFIGURE_UNSUPPORTED;
@@ -859,7 +867,7 @@ static void serve_client(int fd, int stream) {
     /* Stereo only while the VIDEO0 decoder can still become (or already is) side by side: a
      * menu-launched bridge has opened it mono for the waiting screen, and it is never reopened. */
     pthread_mutex_lock(&g_q_mu);
-    int stereo = opt_video && opt_hw_tune.direct_vops &&
+    int stereo = opt_video && opt_hw_tune.direct_vops && two_screens() &&
                  (!g_configured || (!g_config.has_pane && g_config.layout == eyepiece_rpc_v1_StreamLayout_LAYOUT_SBS));
     pthread_mutex_unlock(&g_q_mu);
     /* GUI alpha through core.display's lease; nothing is kept across connections */
@@ -1198,6 +1206,7 @@ int main(int argc, char **argv) {
     signal(SIGBUS, on_crash);
     signal(SIGABRT, on_crash);
     signal(SIGILL, on_crash);
+    signal(SIGALRM, on_crash);          /* the end takes too long: pose_thread */
 
     if (opt_port >= 0) vlog("pcdisplay_bridge (protocol v%d) starting (link stream and TCP port %d, panel %dx%d)", EP_VERSION, opt_port, opt_fb_w, opt_fb_h);
     else vlog("pcdisplay_bridge (protocol v%d) starting (link stream, panel %dx%d)", EP_VERSION, opt_fb_w, opt_fb_h);

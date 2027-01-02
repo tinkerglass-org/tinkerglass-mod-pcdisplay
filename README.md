@@ -1,6 +1,6 @@
 # PC Display (`pcdisplay`)
 
-Use the DJI Goggles 3 as a PC monitor over the USB cable, with head tracking
+Use the DJI Goggles 3 or Goggles N3 as a PC monitor over the USB cable, with head tracking
 sent back to the PC. No drone and no Wi-Fi needed.
 
 ```
@@ -9,14 +9,15 @@ PC ◄──────── head pose / frame stats ──── pcdisplay_br
 ```
 
 The mod adds a **PC Display** page to the tinkerglass console's Mods (More → tinkerglass → Mods); OK
-on its first row starts `pcdisplay_bridge -b`. Home only shows its status; it starts nothing.
+on its first row starts `pcdisplay_bridge -b`, and so does the **PC Display** row it adds to DJI's
+Select Aircraft list (aircraft_row.c; the aircraft stays selected). Home only shows its status; it starts nothing.
 The bridge receives H.264/HEVC from the PC, decodes it in hardware, scans it
 out on the VIDEO0 plane below the UI, and streams the head orientation back on
 the same connection; it gets that from tinkerglass's hub (`core.hub`), which owns the
 MCU's attitude stream. While it runs it holds the GUI lease of `core.display`:
 the UI is hidden, or shown at the PC's GUI opacity over the picture; if the
-bridge dies, the lease goes with it and the UI is back. The mod hooks nothing in
-`dji_glasses`.
+bridge dies, the lease goes with it and the UI is back. In `dji_glasses`
+the mod only wraps the four functions of the Select Aircraft list that its row needs.
 
 Buttons: while the UI is hidden it gets none. OK recenters head tracking while
 the PC has it on, and Back ends a bridge started from the menu. While the UI is
@@ -29,13 +30,13 @@ from this mod's release on first use. The panel's **Streaming mode** menu picks 
 in the desktop app the program is the default, in a browser only the page can stream (it captures a screen and encodes it
 in the browser). One stream runs at a time, so the menu is locked while a stream runs.
 
-Status: tested on firmware 01.00.1600 (menu launch, Back exit, hardware decode,
-head tracking).
+Status: tested on the Goggles 3 with firmware 01.00.1600 and on the Goggles N3 with 01.00.1500 (launch from the menu
+and from Select Aircraft, Back exit, hardware decode, head tracking).
 
 ## Usage
 
-1. On the goggles: **More → tinkerglass → Mods → PC Display** opens its page; OK on its first row
-   (**PC Display**) starts the bridge, which shows a waiting screen until a PC connects. Do this before
+1. On the goggles: **Status → Switch → PC Display** in Select Aircraft, or **More → tinkerglass → Mods → PC Display**
+   and OK on its first row (**PC Display**), starts the bridge, which shows a waiting screen until a PC connects. Do this before
    connecting from the PC.
 2. On the PC: the web app's PC Display panel, or `pcdisplay` with "Use running bridge"
    (`--no-launch`). Without it, both start a session bridge of their own (below).
@@ -85,7 +86,8 @@ in [bridge/gen](bridge/gen), which is committed (`./tg dev build` only needs the
 stale copy). The panel's [web/wire.ts](web/wire.ts) codes the few messages it uses by hand.
 
 A client configures the stream first (`Configure`: codec, layout, optional pane) and sends
-video after the acknowledgement. What this bridge offers (`Info.flags`): stereo (side by side),
+video after the acknowledgement. What this bridge offers (`Info.flags`): stereo (side by side;
+not on the Goggles N3, which has one screen),
 and, when started with `-1` (PC sessions), GFX1 panes (packed alpha, opaque) with live
 reconfiguration and pane opacity; and GUI alpha (`GuiAlpha`: the UI's opacity over the picture,
 through `core.display`'s lease) whenever it holds the lease. Nothing outlives a connection: a

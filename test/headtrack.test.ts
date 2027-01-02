@@ -21,7 +21,7 @@ const procs: ChildProcess[] = [];
 
 before(() => {
   buildHostHub(REPO, HUB);
-  execFileSync(join(REPO, "mods/pcdisplay/bridge/build.sh"), [BIN], { stdio: "ignore" });
+  execFileSync(resolve(import.meta.dirname, "../bridge/build.sh"), [BIN], { stdio: "ignore" });
 });
 after(async () => {
   await killAll(procs);
