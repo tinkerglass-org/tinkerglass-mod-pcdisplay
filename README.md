@@ -1,37 +1,35 @@
 # PC Display (`pcdisplay`)
 
-Use the DJI Goggles 3 or Goggles N3 as a PC monitor over the USB cable, with head tracking
-sent back to the PC. No drone and no Wi-Fi needed.
+Use the DJI Goggles 3 or Goggles N3 as a PC monitor over the USB cable. No drone and no Wi-Fi needed.
+Head tracking moved to the OpenTrack mod ([tinkerglass-mod-opentrack](https://github.com/tinkerglass-org/tinkerglass-mod-opentrack)).
 
 ```
 PC ──link stream (core.link)──► pcdisplay_bridge ──► VC8000D decode ──► VIDEO0 / GFX1
-PC ◄──────── head pose / frame stats ──── pcdisplay_bridge ◄── hub (core.hub) ◄── MCU head attitude (100 Hz)
+PC ◄──────── frame stats ──── pcdisplay_bridge
 ```
 
 The mod adds a **PC Display** page to the tinkerglass console's Mods (More → tinkerglass → Mods); OK
 on its first row starts `pcdisplay_bridge -b`, and so does the **PC Display** row it adds to DJI's
 Select Aircraft list (aircraft_row.c; the aircraft stays selected). Home only shows its status; it starts nothing.
 The bridge receives H.264/HEVC from the PC, decodes it in hardware, scans it
-out on the VIDEO0 plane below the UI, and streams the head orientation back on
-the same connection; it gets that from tinkerglass's hub (`core.hub`), which owns the
-MCU's attitude stream. While it runs it holds the GUI lease of `core.display`:
+out on the VIDEO0 plane below the UI, and returns frame statistics on the same
+connection. While it runs it holds the GUI lease of `core.display`:
 the UI is hidden, or shown at the PC's GUI opacity over the picture; if the
 bridge dies, the lease goes with it and the UI is back. In `dji_glasses`
 the mod only wraps the four functions of the Select Aircraft list that its row needs.
 
-Buttons: while the UI is hidden it gets none. OK recenters head tracking while
-the PC has it on, and Back ends a bridge started from the menu. While the UI is
-shown, it gets every button except those two, and those too while its menu, a
-panel or a dialog is open.
+Buttons: while the UI is hidden it gets none. Back ends a bridge started from the
+menu. While the UI is shown, it gets every button except that one, and that too
+while its menu, a panel or a dialog is open.
 
-PC side: the program `pcdisplay` (desktop capture, encoding, opentrack output; source in [host](host)). The PC Display panel of the
+PC side: the program `pcdisplay` (desktop capture, encoding; source in [host](host)). The PC Display panel of the
 tinkerglass desktop app starts it and shows its controls; in a terminal it is `tg run pcdisplay [options]`. Both download it
 from this mod's release on first use. The panel's **Streaming mode** menu picks between that program and the page itself:
 in the desktop app the program is the default, in a browser only the page can stream (it captures a screen and encodes it
 in the browser). One stream runs at a time, so the menu is locked while a stream runs.
 
 Status: tested on the Goggles 3 with firmware 01.00.1600 and on the Goggles N3 with 01.00.1500 (launch from the menu
-and from Select Aircraft, Back exit, hardware decode, head tracking).
+and from Select Aircraft, Back exit, hardware decode).
 
 ## Usage
 
@@ -78,7 +76,7 @@ browser sends a captured frame only when the screen changed, at most at its refr
 
 ## Bridge protocol
 
-pcdisplay's: protobuf `Envelope` messages behind a 4-byte big-endian length (version 4).
+pcdisplay's: protobuf `Envelope` messages behind a 4-byte big-endian length (version 5).
 The schema [eyepiece-rpc.proto](eyepiece-rpc.proto) is a copy of pcdisplay's
 `contract/eyepiece-rpc.proto`, which defines it (documentation there: `docs/protocol/bridge.md`);
 `./tg dev proto --from=<pcdisplay checkout>` takes a new version and regenerates the nanopb code
@@ -93,32 +91,9 @@ reconfiguration and pane opacity; and GUI alpha (`GuiAlpha`: the UI's opacity ov
 through `core.display`'s lease) whenever it holds the lease. Nothing outlives a connection: a
 disconnect releases the stream, the pane and the GUI opacity.
 
-## Head tracking
-
-The bridge is a client of the hub (`device/sdk/tg_hub.h`): it subscribes to the
-IMU topic while the PC asks for head tracking (`Control` head tracking on) and
-unsubscribes when the PC turns it off or disconnects. The hub starts the MCU
-stream for its first subscriber and stops it when the last one is gone, also
-when a client dies (its socket closes). The bridge has no code of DJI's bus
-any more: it can't start the stream, so it can't leave it running either.
-
-Without a hub there is no head tracking (the bridge logs why and tries again
-once a second while the PC wants it, so a hub that starts later is picked up).
-That is the case without a session. A bridge started from the ADB shell
-(`pcdisplay` deploy) reaches the hub like one started from the menu (sessions
-run permissive). We chose this over keeping the bridge's own bus path as a
-fallback: two owners of the MCU switch are what the hub is there to prevent
-(one's stop ends the other's stream), and `pcdisplay` needs a running tinkerglass session anyway (for the GUI-hide lease).
-
-`pcdisplay_bridge -Z` runs the hub's stopper (`tinkerglass_hub -Z`): it sends the
-MCU attitude stop, unless a hub is running, which owns the stream and stops it
-itself (`tinkerglass_hub -Z -f` sends it anyway). Its output line contains
-`MCU attitude`, as pcdisplay's safety stop expects.
-
 ## Safety
 
-- The bridge never talks to the MCU; the hub sends the two fixed payloads
-  (start, stop) and stops the stream on every exit path (see `core.hub`).
+- The bridge never talks to the MCU.
 - It writes only its run dir (`$TG_RUN_DIR`, default `/data/tinkerglass/run/pcdisplay`)
   and the lease file of `core.display`; without `core.display`'s answer there is no video.
   It never writes `/system`, `/vendor` or a partition.
@@ -130,9 +105,7 @@ itself (`tinkerglass_hub -Z -f` sends it anyway). Its output line contains
 -A           listen on all interfaces instead of loopback
 -s WxH       panel size the bridge reports (default 1920x1080)
 -c N         colour-convert threads for alpha panes (default 4)
--V           no video (head tracking only)
--H           no head tracking
--Z           run the hub's MCU head-attitude stopper, then exit (recovery)
+-V           no video
 -b           exit on Back key (menu launches)
 -1           exit after the first client disconnects (PC sessions; needed for GFX1 panes)
 -F N         decoder frame buffers (default 12)

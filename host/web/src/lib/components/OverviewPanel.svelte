@@ -1,50 +1,34 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
-  import PoseView from "./PoseView.svelte";
   import Preview from "./Preview.svelte";
   import PaneEditor from "./PaneEditor.svelte";
   import TransparencyEditor from "./TransparencyEditor.svelte";
   import { settingsHelp } from "../settings-help";
   import type { eyepiece } from "../generated/eyepiece-rpc.js";
-  import type { Pose } from "../pose-model";
-  import { currentSetting, findSetting, formatMetric, type Metrics, type Schema, type Setting } from "../panel-model";
-  import type { RpcCommand } from "../rpc";
+  import { currentSetting, findSetting, type Schema, type Setting } from "../panel-model";
   import { PREVIEW_FPS, PREVIEW_WIDTHS, type PreviewSettings } from "../ui-preferences";
   let {
     preview = $bindable(),
     previewSample,
     previewHasAlpha,
-    pose,
-    latest,
     schema,
     values,
-    trackingImplied,
-    trackingOn,
-    running,
     changeSetting,
     changeAlphaSettings,
     changePaneDuringDrag,
     cancelPaneDragUpdate,
-    send,
   }: {
     preview: PreviewSettings;
     previewSample: eyepiece.rpc.v1.IPreview | undefined;
     previewHasAlpha: boolean;
-    pose: Pose | null;
-    latest: Metrics;
     schema: Schema | undefined;
     values: Record<string, unknown>;
-    trackingImplied: boolean;
-    trackingOn: boolean;
-    running: boolean;
     changeSetting: (setting: Setting, value: unknown) => Promise<void>;
     changeAlphaSettings: (changes: Record<string, unknown>) => Promise<void>;
     changePaneDuringDrag: (value: string, mode: "move" | "resize") => void;
     cancelPaneDragUpdate: () => void;
-    send: (command: RpcCommand) => Promise<boolean>;
   } = $props();
 
-  const headTrackingSetting = $derived(findSetting(schema, "head_tracking"));
   const paneSetting = $derived(findSetting(schema, "pane"));
   const alphaSetting = $derived(findSetting(schema, "alpha"));
   const opacitySettings = $derived(
@@ -108,43 +92,6 @@
         {/if}
       </div>
     </details>
-  </article>
-  <article class="panel pose-panel">
-    <div class="panel-heading">
-      <div>
-        <span class="eyebrow">IMU</span>
-        <h2>Head Pose</h2>
-      </div>
-      <div class="panel-actions">
-        <button
-          class="icon-button"
-          disabled={!headTrackingSetting || trackingImplied}
-          aria-label={trackingOn ? "Stop Head Tracking" : "Start Head Tracking"}
-          title={trackingImplied
-            ? "Required by Head Tracking Only or Print Pose"
-            : trackingOn
-              ? "Stop Head Tracking"
-              : "Start Head Tracking"}
-          aria-pressed={trackingOn}
-          onclick={() => headTrackingSetting && changeSetting(headTrackingSetting, !values.head_tracking)}
-          ><Icon name={trackingOn ? "stop" : "play"} /></button
-        >
-        <button
-          class="icon-button"
-          disabled={!running || !trackingOn}
-          aria-label="Recenter Head Pose"
-          title="Recenter Head Pose"
-          onclick={() => send({ recenter: {} })}><Icon name="recenter" /></button
-        >
-      </div>
-    </div>
-    <div class="visual-slot"><PoseView {pose} /></div>
-    <div class="pose-readout">
-      <div><span>YAW</span><strong>{pose ? `${pose.yaw.toFixed(1)}°` : "—"}</strong></div>
-      <div><span>PITCH</span><strong>{pose ? `${pose.pitch.toFixed(1)}°` : "—"}</strong></div>
-      <div><span>ROLL</span><strong>{pose ? `${pose.roll.toFixed(1)}°` : "—"}</strong></div>
-      <div><span>RATE</span><strong>{formatMetric(latest.pose_hz, "Hz")}</strong></div>
-    </div>
   </article>
   {#if paneSetting && paneSetting.visible !== false}
     <article class="panel editor-panel">
@@ -212,8 +159,8 @@
     gap: 16px;
     padding-top: 18px;
   }
-  .stream-panel,
-  .pose-panel {
+  .stream-panel {
+    grid-row: 1 / span 2;
     display: flex;
     flex-direction: column;
     height: clamp(380px, 35vw, 560px);
@@ -237,14 +184,6 @@
   .visual-slot {
     flex: 1;
     min-height: 0;
-  }
-  .pose-readout span {
-    color: var(--ep-muted);
-    font-size: 11px;
-  }
-  .panel-actions {
-    display: flex;
-    gap: 8px;
   }
   .preview-tuning {
     margin-top: 12px;
@@ -284,28 +223,16 @@
     border-color: color-mix(in srgb, var(--ep-accent) 55%, var(--ep-line));
     color: var(--ep-accent);
   }
-  .pose-readout {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
-    padding: 14px 2px 0;
-  }
-  .pose-readout div {
-    display: grid;
-    gap: 5px;
-  }
-  .pose-readout strong {
-    font-size: 15px;
-    font-variant-numeric: tabular-nums;
-  }
   @media (max-width: 850px) {
     .overview-grid {
       grid-template-columns: 1fr;
     }
+    .stream-panel {
+      grid-row: auto;
+    }
   }
   @media (max-width: 550px) {
     .stream-panel,
-    .pose-panel,
     .editor-panel {
       padding: 14px;
     }

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/eyepiece-link", "crates/eyepiece-capture", "crates/eyepiece-av", "crates/pcdisplay", "crates/eyepiece-xr"]
+members = ["crates/eyepiece-link", "crates/eyepiece-capture", "crates/eyepiece-av", "crates/pcdisplay"]
 
 [workspace.package]
 version = "0.5.0"

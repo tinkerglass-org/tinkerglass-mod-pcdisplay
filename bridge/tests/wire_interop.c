@@ -18,13 +18,8 @@ static int send_message(const eyepiece_rpc_v1_Envelope *message) {
 int main(void) {
     eyepiece_rpc_v1_Envelope reply = eyepiece_rpc_v1_Envelope_init_zero;
     reply.which_message = eyepiece_rpc_v1_Envelope_info_tag;
-    reply.message.info = (eyepiece_rpc_v1_Info){ EP_VERSION, 1920, 1080, 2, 1,
+    reply.message.info = (eyepiece_rpc_v1_Info){ EP_VERSION, 1920, 1080, 2,
         eyepiece_rpc_v1_BridgeCapability_CAPABILITY_RECONFIG | eyepiece_rpc_v1_BridgeCapability_CAPABILITY_PANE_ALPHA };
-    if (send_message(&reply)) return 1;
-    reply = (eyepiece_rpc_v1_Envelope)eyepiece_rpc_v1_Envelope_init_zero;
-    reply.which_message = eyepiece_rpc_v1_Envelope_pose_tag;
-    reply.message.pose = (eyepiece_rpc_v1_Pose){ 1.25f, -2.5f, 3.75f, 123456, true,
-        eyepiece_rpc_v1_PoseSource_POSE_SOURCE_MCU };
     if (send_message(&reply)) return 1;
     reply = (eyepiece_rpc_v1_Envelope)eyepiece_rpc_v1_Envelope_init_zero;
     reply.which_message = eyepiece_rpc_v1_Envelope_log_tag;
@@ -96,7 +91,7 @@ int main(void) {
         case eyepiece_rpc_v1_Envelope_control_tag:
             reply.which_message = eyepiece_rpc_v1_Envelope_frame_tag;
             reply.message.frame = (eyepiece_rpc_v1_Frame){ message.message.control.operation,
-                message.message.control.enabled, 0, 0, 0, 0, 0 };
+                0, 0, 0, 0, 0, 0 };
             break;
         default:
             free(buffer); return 1;

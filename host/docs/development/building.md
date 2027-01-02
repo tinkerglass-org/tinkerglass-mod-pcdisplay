@@ -78,7 +78,7 @@ EYEPIECE_WIRE_INTEROP="$out/wire_interop" cargo test -p eyepiece-link --test bri
 
 The bridge's own protocol tests (configuration sequence, invalid video, nanopb wire format) live in the tinkerglass
 repository under `mods/pcdisplay/bridge/tests/`; they build the host bridge
-(`build.sh host`, `pcdisplay_bridge_host`) and drive it with `-N -H -1` as a null-decoder protocol bridge.
+(`build.sh host`, `pcdisplay_bridge_host`) and drive it with `-N -1` as a null-decoder protocol bridge.
 
 ### Hardware tests
 

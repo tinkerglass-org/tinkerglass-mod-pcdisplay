@@ -1,6 +1,6 @@
 <script lang="ts">
   // PC Display panel: use the goggles as a PC monitor. Two ways to stream, picked here: the PC Display program (the
-  // desktop app runs it; lower latency, any GPU, opentrack output) or this page (the app captures the screen, WebCodecs
+  // desktop app runs it; lower latency, any GPU) or this page (the app captures the screen, WebCodecs
   // encodes it). One stream at a time.
   import { onMount, tick } from "svelte";
   import type { PanelClient } from "#tg/panel";
@@ -63,7 +63,7 @@
       <p class="small muted">
         {#if mode === "program"}
           Runs the PC Display program on this computer, which captures the screen with the GPU and encodes it with low latency.
-          It adds statistics, picture-in-picture, transparency and opentrack head tracking.
+          It adds statistics, picture-in-picture, transparency.
         {:else if mode === "browser"}
           Streams a screen or window of this computer from the page. A quick way to try it; the program has lower latency and works with any GPU.
         {/if}

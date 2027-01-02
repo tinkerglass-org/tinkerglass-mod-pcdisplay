@@ -1,7 +1,7 @@
 # Bridge protocol (PC ↔ goggles)
 
 The bridge protocol connects `pcdisplay` to the bridge on the goggles (`pcdisplay_bridge` of tinkerglass's PC Display mod; the natartos-era `eyepiece_bridge` speaks the same protocol). It
-carries encoded video to the goggles and head pose, timing and display
+carries encoded video to the goggles and timing and display
 feedback back. This page is the behavioural specification;
 [`contract/eyepiece-rpc.proto`](../../contract/eyepiece-rpc.proto) is the canonical
 schema and is compiled into both ends (prost on the PC, nanopb on the bridge).
@@ -10,7 +10,7 @@ The same schema also carries the [RPC protocol](rpc.md) between `pcdisplay` and
 the panel. Both protocols share the `Envelope` message and its tag space, but
 they never mix on one connection.
 
-**Current version: 4.** It is incompatible with every earlier version. Update the
+**Current version: 5.** It is incompatible with every earlier version. Update the
 PC, the panel and the bridge together; the PC refuses a bridge whose `Info.version`
 differs from its own.
 
@@ -79,7 +79,7 @@ Tags are permanent and are shared with the [RPC protocol](rpc.md).
 | `GuiAlpha` | 56 | DJI GUI plane opacity, 0–255. | `GuiAlphaAck` |
 | `PaneAlpha` | 63 | GFX1 pane opacity, 0–255. | `PaneAlphaAck` |
 | `Ping` | 51 | Clock-sync probe carrying the PC timestamp. | `Pong` |
-| `Control` | 52 | Recenter, quit, head tracking on or off. | none |
+| `Control` | 52 | Quit. | none |
 
 ### Goggles → PC
 
@@ -90,7 +90,6 @@ Tags are permanent and are shared with the [RPC protocol](rpc.md).
 | `GuiAlphaAck` | 62 | Status of a `GuiAlpha`. |
 | `PaneAlphaAck` | 64 | Status of a `PaneAlpha`. |
 | `Frame` | 58 | Timing and queue report for each frame that reached the display. |
-| `Pose` | 33 | Head orientation sample, 100 Hz while tracking is enabled. |
 | `Pong` | 57 | Reply to `Ping`. |
 | `Log` | 32 | Diagnostic text; also used as a keyframe hint. |
 | `KeyRequest` | 60 | Reserved for explicit keyframe requests; no bridge sends it yet. |
@@ -308,8 +307,8 @@ message Acknowledgement { uint32 status = 2; }
 
 - `GuiAlpha` needs `CAPABILITY_GUI_ALPHA`. A connection starts at 0: the goggles' UI is hidden and gets no
   buttons. Above 0, tinkerglass's display service shows the UI at that opacity above the video and the pane, and
-  the UI gets the buttons except the ones the bridge uses while no UI menu is open (OK recenters head tracking;
-  Back ends a bridge started from the menu). It is acknowledged after the display service applied it. The PC
+  the UI gets the buttons except the one the bridge uses while no UI menu is open (Back
+  ends a bridge started from the menu). It is acknowledged after the display service applied it. The PC
   sends it only for an opacity other than 0.
 - `PaneAlpha` needs `CAPABILITY_PANE_ALPHA`. It multiplies decoded pixel alpha by
   `alpha / 255`, with rounding. For opaque panes it is the hardware global alpha; for
@@ -328,11 +327,10 @@ message Acknowledgement { uint32 status = 2; }
 
 ```proto
 message Info {
-  uint32 version = 1;            // 4
+  uint32 version = 1;            // 5
   uint32 framebuffer_width = 2;  // panel pixels
   uint32 framebuffer_height = 3;
   uint32 decoder = 4;            // 0 none, 1 software, 2 hardware
-  uint32 headtrack = 5;          // bit 0: MCU pose has been received
   uint32 flags = 6;              // capabilities
 }
 ```
@@ -340,13 +338,6 @@ message Info {
 `Info` is the first message from the bridge. The PC waits up to 2 s for it and rejects
 a mismatched `version`. Capability checks are made against `flags`; see
 [Capabilities](#capabilities).
-
-### Pose
-
-`Pose{yaw, pitch, roll, device_us, active, source}`: degrees, positive yaw right,
-positive pitch up, positive roll with the right ear down. `device_us` is the goggles'
-monotonic clock, not wall time. `source` 3 is the goggles' MCU. Pose flows only while
-head tracking is enabled via `Control`; see [head tracking](../head-tracking.md).
 
 ### Ping, pong and clock offset
 
@@ -381,12 +372,9 @@ access units the bridge dropped. With the clock offset the PC derives:
 
 | `operation` | Value | Effect |
 |---|---:|---|
-| `CONTROL_RECENTER` | 1 | Reset yaw to the current head direction. |
 | `CONTROL_QUIT` | 2 | The bridge exits. |
-| `CONTROL_HEADTRACK` | 3 | `enabled` turns the MCU attitude stream on or off; turning it on also recentres. |
 
-Unknown operations are ignored. Head tracking is off until a client enables it, and the
-bridge stops the stream when the client disconnects.
+Unknown operations are ignored.
 
 ### Log
 
@@ -433,7 +421,7 @@ in an acknowledgement or a closed connection.
 ## Example session
 
 ```text
-bridge → Info{version 4, 1920×1080, hw decoder, flags 0x16d}
+bridge → Info{version 5, 1920×1080, hw decoder, flags 0x16d}
 pc     → GuiAlpha{128}            id 1
 bridge → GuiAlphaAck{0}           id 1
 pc     → Configure{h264, mono, pane{100,50,640,480,format 2}}   id 2
@@ -459,5 +447,6 @@ pc     → Video{key}               …
 
 | Version | Change |
 |---|---|
+| 5 | Head tracking is removed: `Pose` (tag 33), `Recenter` (15), `Info.headtrack` (5), `Control.enabled` (2), `Metrics.pose_hz` (24), `CONTROL_RECENTER` (1) and `CONTROL_HEADTRACK` (3) are reserved. The bridge no longer uses the hub. |
 | 4 | `Stream`, `Pane` and `Reconfigure` (tags 53, 54, 55) and `ReconfigureAck` (tag 61) are removed and reserved, replaced by `Configure` (65) and `ConfigureAck` (66). Frame dimensions and `fps` are no longer sent. The bridge refuses video before an acknowledged `Configure`. Status 3 is added. |
 | 3 | Protobuf `Envelope` framing with the bridge messages and the RPC messages in one schema. |

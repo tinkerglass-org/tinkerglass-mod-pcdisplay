@@ -18,9 +18,7 @@ export namespace eyepiece {
             /** ControlOperation enum. */
             enum ControlOperation {
                 CONTROL_UNSPECIFIED = 0,
-                CONTROL_RECENTER = 1,
-                CONTROL_QUIT = 2,
-                CONTROL_HEADTRACK = 3
+                CONTROL_QUIT = 2
             }
 
             /** StreamLayout enum. */
@@ -34,12 +32,6 @@ export namespace eyepiece {
                 PANE_FORMAT_UNSPECIFIED = 0,
                 PANE_BGRA = 1,
                 PANE_OPAQUE_BGRA = 2
-            }
-
-            /** PoseSource enum. */
-            enum PoseSource {
-                POSE_SOURCE_UNSPECIFIED = 0,
-                POSE_SOURCE_MCU = 3
             }
 
             /** BridgeCapability enum. */
@@ -80,9 +72,6 @@ export namespace eyepiece {
                 /** Envelope restart */
                 restart?: (eyepiece.rpc.v1.IRestart|null);
 
-                /** Envelope recenter */
-                recenter?: (eyepiece.rpc.v1.IRecenter|null);
-
                 /** Envelope forceIdr */
                 forceIdr?: (eyepiece.rpc.v1.IForceIdr|null);
 
@@ -109,9 +98,6 @@ export namespace eyepiece {
 
                 /** Envelope log */
                 log?: (eyepiece.rpc.v1.ILog|null);
-
-                /** Envelope pose */
-                pose?: (eyepiece.rpc.v1.IPose|null);
 
                 /** Envelope metrics */
                 metrics?: (eyepiece.rpc.v1.IMetrics|null);
@@ -204,9 +190,6 @@ export namespace eyepiece {
                 /** Envelope restart. */
                 public restart?: (eyepiece.rpc.v1.IRestart|null);
 
-                /** Envelope recenter. */
-                public recenter?: (eyepiece.rpc.v1.IRecenter|null);
-
                 /** Envelope forceIdr. */
                 public forceIdr?: (eyepiece.rpc.v1.IForceIdr|null);
 
@@ -233,9 +216,6 @@ export namespace eyepiece {
 
                 /** Envelope log. */
                 public log?: (eyepiece.rpc.v1.ILog|null);
-
-                /** Envelope pose. */
-                public pose?: (eyepiece.rpc.v1.IPose|null);
 
                 /** Envelope metrics. */
                 public metrics?: (eyepiece.rpc.v1.IMetrics|null);
@@ -295,7 +275,7 @@ export namespace eyepiece {
                 public configureAck?: (eyepiece.rpc.v1.IAcknowledgement|null);
 
                 /** Envelope message. */
-                public message?: ("getState"|"setProperties"|"start"|"stop"|"restart"|"recenter"|"forceIdr"|"setPreview"|"setCommandLine"|"listKmsOutputs"|"setGogglesSetting"|"pickVideoFile"|"state"|"error"|"log"|"pose"|"metrics"|"preview"|"acknowledged"|"kmsOutputs"|"goggles"|"pickedFile"|"video"|"ping"|"control"|"guiAlpha"|"pong"|"frame"|"info"|"keyRequest"|"guiAlphaAck"|"paneAlpha"|"paneAlphaAck"|"configure"|"configureAck");
+                public message?: ("getState"|"setProperties"|"start"|"stop"|"restart"|"forceIdr"|"setPreview"|"setCommandLine"|"listKmsOutputs"|"setGogglesSetting"|"pickVideoFile"|"state"|"error"|"log"|"metrics"|"preview"|"acknowledged"|"kmsOutputs"|"goggles"|"pickedFile"|"video"|"ping"|"control"|"guiAlpha"|"pong"|"frame"|"info"|"keyRequest"|"guiAlphaAck"|"paneAlpha"|"paneAlphaAck"|"configure"|"configureAck");
 
                 /**
                  * Creates a new Envelope instance using the specified properties.
@@ -1166,97 +1146,6 @@ export namespace eyepiece {
                 public static getTypeUrl(typeUrlPrefix?: string): string;
             }
 
-            /** Properties of a Recenter. */
-            interface IRecenter {
-            }
-
-            /** Represents a Recenter. */
-            class Recenter implements IRecenter {
-
-                /**
-                 * Constructs a new Recenter.
-                 * @param [properties] Properties to set
-                 */
-                constructor(properties?: eyepiece.rpc.v1.IRecenter);
-
-                /**
-                 * Creates a new Recenter instance using the specified properties.
-                 * @param [properties] Properties to set
-                 * @returns Recenter instance
-                 */
-                public static create(properties?: eyepiece.rpc.v1.IRecenter): eyepiece.rpc.v1.Recenter;
-
-                /**
-                 * Encodes the specified Recenter message. Does not implicitly {@link eyepiece.rpc.v1.Recenter.verify|verify} messages.
-                 * @param message Recenter message or plain object to encode
-                 * @param [writer] Writer to encode to
-                 * @returns Writer
-                 */
-                public static encode(message: eyepiece.rpc.v1.IRecenter, writer?: $protobuf.Writer): $protobuf.Writer;
-
-                /**
-                 * Encodes the specified Recenter message, length delimited. Does not implicitly {@link eyepiece.rpc.v1.Recenter.verify|verify} messages.
-                 * @param message Recenter message or plain object to encode
-                 * @param [writer] Writer to encode to
-                 * @returns Writer
-                 */
-                public static encodeDelimited(message: eyepiece.rpc.v1.IRecenter, writer?: $protobuf.Writer): $protobuf.Writer;
-
-                /**
-                 * Decodes a Recenter message from the specified reader or buffer.
-                 * @param reader Reader or buffer to decode from
-                 * @param [length] Message length if known beforehand
-                 * @returns Recenter
-                 * @throws {Error} If the payload is not a reader or valid buffer
-                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
-                 */
-                public static decode(reader: ($protobuf.Reader|Uint8Array), length?: number): eyepiece.rpc.v1.Recenter;
-
-                /**
-                 * Decodes a Recenter message from the specified reader or buffer, length delimited.
-                 * @param reader Reader or buffer to decode from
-                 * @returns Recenter
-                 * @throws {Error} If the payload is not a reader or valid buffer
-                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
-                 */
-                public static decodeDelimited(reader: ($protobuf.Reader|Uint8Array)): eyepiece.rpc.v1.Recenter;
-
-                /**
-                 * Verifies a Recenter message.
-                 * @param message Plain object to verify
-                 * @returns `null` if valid, otherwise the reason why it is not
-                 */
-                public static verify(message: { [k: string]: any }): (string|null);
-
-                /**
-                 * Creates a Recenter message from a plain object. Also converts values to their respective internal types.
-                 * @param object Plain object
-                 * @returns Recenter
-                 */
-                public static fromObject(object: { [k: string]: any }): eyepiece.rpc.v1.Recenter;
-
-                /**
-                 * Creates a plain object from a Recenter message. Also converts values to other types if specified.
-                 * @param message Recenter
-                 * @param [options] Conversion options
-                 * @returns Plain object
-                 */
-                public static toObject(message: eyepiece.rpc.v1.Recenter, options?: $protobuf.IConversionOptions): { [k: string]: any };
-
-                /**
-                 * Converts this Recenter to JSON.
-                 * @returns JSON object
-                 */
-                public toJSON(): { [k: string]: any };
-
-                /**
-                 * Gets the default type url for Recenter
-                 * @param [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
-                 * @returns The default type url
-                 */
-                public static getTypeUrl(typeUrlPrefix?: string): string;
-            }
-
             /** Properties of a ForceIdr. */
             interface IForceIdr {
             }
@@ -2075,133 +1964,6 @@ export namespace eyepiece {
                 public static getTypeUrl(typeUrlPrefix?: string): string;
             }
 
-            /** Properties of a Pose. */
-            interface IPose {
-
-                /** Pose yaw */
-                yaw?: (number|null);
-
-                /** Pose pitch */
-                pitch?: (number|null);
-
-                /** Pose roll */
-                roll?: (number|null);
-
-                /** Pose deviceUs */
-                deviceUs?: (number|Long|null);
-
-                /** Pose active */
-                active?: (boolean|null);
-
-                /** Pose source */
-                source?: (number|null);
-            }
-
-            /** Represents a Pose. */
-            class Pose implements IPose {
-
-                /**
-                 * Constructs a new Pose.
-                 * @param [properties] Properties to set
-                 */
-                constructor(properties?: eyepiece.rpc.v1.IPose);
-
-                /** Pose yaw. */
-                public yaw: number;
-
-                /** Pose pitch. */
-                public pitch: number;
-
-                /** Pose roll. */
-                public roll: number;
-
-                /** Pose deviceUs. */
-                public deviceUs: (number|Long);
-
-                /** Pose active. */
-                public active: boolean;
-
-                /** Pose source. */
-                public source: number;
-
-                /**
-                 * Creates a new Pose instance using the specified properties.
-                 * @param [properties] Properties to set
-                 * @returns Pose instance
-                 */
-                public static create(properties?: eyepiece.rpc.v1.IPose): eyepiece.rpc.v1.Pose;
-
-                /**
-                 * Encodes the specified Pose message. Does not implicitly {@link eyepiece.rpc.v1.Pose.verify|verify} messages.
-                 * @param message Pose message or plain object to encode
-                 * @param [writer] Writer to encode to
-                 * @returns Writer
-                 */
-                public static encode(message: eyepiece.rpc.v1.IPose, writer?: $protobuf.Writer): $protobuf.Writer;
-
-                /**
-                 * Encodes the specified Pose message, length delimited. Does not implicitly {@link eyepiece.rpc.v1.Pose.verify|verify} messages.
-                 * @param message Pose message or plain object to encode
-                 * @param [writer] Writer to encode to
-                 * @returns Writer
-                 */
-                public static encodeDelimited(message: eyepiece.rpc.v1.IPose, writer?: $protobuf.Writer): $protobuf.Writer;
-
-                /**
-                 * Decodes a Pose message from the specified reader or buffer.
-                 * @param reader Reader or buffer to decode from
-                 * @param [length] Message length if known beforehand
-                 * @returns Pose
-                 * @throws {Error} If the payload is not a reader or valid buffer
-                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
-                 */
-                public static decode(reader: ($protobuf.Reader|Uint8Array), length?: number): eyepiece.rpc.v1.Pose;
-
-                /**
-                 * Decodes a Pose message from the specified reader or buffer, length delimited.
-                 * @param reader Reader or buffer to decode from
-                 * @returns Pose
-                 * @throws {Error} If the payload is not a reader or valid buffer
-                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
-                 */
-                public static decodeDelimited(reader: ($protobuf.Reader|Uint8Array)): eyepiece.rpc.v1.Pose;
-
-                /**
-                 * Verifies a Pose message.
-                 * @param message Plain object to verify
-                 * @returns `null` if valid, otherwise the reason why it is not
-                 */
-                public static verify(message: { [k: string]: any }): (string|null);
-
-                /**
-                 * Creates a Pose message from a plain object. Also converts values to their respective internal types.
-                 * @param object Plain object
-                 * @returns Pose
-                 */
-                public static fromObject(object: { [k: string]: any }): eyepiece.rpc.v1.Pose;
-
-                /**
-                 * Creates a plain object from a Pose message. Also converts values to other types if specified.
-                 * @param message Pose
-                 * @param [options] Conversion options
-                 * @returns Plain object
-                 */
-                public static toObject(message: eyepiece.rpc.v1.Pose, options?: $protobuf.IConversionOptions): { [k: string]: any };
-
-                /**
-                 * Converts this Pose to JSON.
-                 * @returns JSON object
-                 */
-                public toJSON(): { [k: string]: any };
-
-                /**
-                 * Gets the default type url for Pose
-                 * @param [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
-                 * @returns The default type url
-                 */
-                public static getTypeUrl(typeUrlPrefix?: string): string;
-            }
-
             /** Properties of a Metrics. */
             interface IMetrics {
 
@@ -2273,9 +2035,6 @@ export namespace eyepiece {
 
                 /** Metrics capturedFps */
                 capturedFps?: (number|null);
-
-                /** Metrics poseHz */
-                poseHz?: (number|null);
 
                 /** Metrics rttMs */
                 rttMs?: (number|null);
@@ -2364,9 +2123,6 @@ export namespace eyepiece {
 
                 /** Metrics capturedFps. */
                 public capturedFps: number;
-
-                /** Metrics poseHz. */
-                public poseHz: number;
 
                 /** Metrics rttMs. */
                 public rttMs: number;
@@ -2993,9 +2749,6 @@ export namespace eyepiece {
 
                 /** Control operation */
                 operation?: (number|null);
-
-                /** Control enabled */
-                enabled?: (boolean|null);
             }
 
             /** Represents a Control. */
@@ -3009,9 +2762,6 @@ export namespace eyepiece {
 
                 /** Control operation. */
                 public operation: number;
-
-                /** Control enabled. */
-                public enabled: boolean;
 
                 /**
                  * Creates a new Control instance using the specified properties.
@@ -3766,9 +3516,6 @@ export namespace eyepiece {
                 /** Info decoder */
                 decoder?: (number|null);
 
-                /** Info headtrack */
-                headtrack?: (number|null);
-
                 /** Info flags */
                 flags?: (number|null);
             }
@@ -3793,9 +3540,6 @@ export namespace eyepiece {
 
                 /** Info decoder. */
                 public decoder: number;
-
-                /** Info headtrack. */
-                public headtrack: number;
 
                 /** Info flags. */
                 public flags: number;

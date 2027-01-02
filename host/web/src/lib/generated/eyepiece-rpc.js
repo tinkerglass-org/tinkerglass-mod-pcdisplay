@@ -53,16 +53,12 @@ export const eyepiece = $root.eyepiece = (() => {
              * @name eyepiece.rpc.v1.ControlOperation
              * @enum {number}
              * @property {number} CONTROL_UNSPECIFIED=0 CONTROL_UNSPECIFIED value
-             * @property {number} CONTROL_RECENTER=1 CONTROL_RECENTER value
              * @property {number} CONTROL_QUIT=2 CONTROL_QUIT value
-             * @property {number} CONTROL_HEADTRACK=3 CONTROL_HEADTRACK value
              */
             v1.ControlOperation = (function() {
                 const valuesById = {}, values = Object.create(valuesById);
                 values[valuesById[0] = "CONTROL_UNSPECIFIED"] = 0;
-                values[valuesById[1] = "CONTROL_RECENTER"] = 1;
                 values[valuesById[2] = "CONTROL_QUIT"] = 2;
-                values[valuesById[3] = "CONTROL_HEADTRACK"] = 3;
                 return values;
             })();
 
@@ -93,20 +89,6 @@ export const eyepiece = $root.eyepiece = (() => {
                 values[valuesById[0] = "PANE_FORMAT_UNSPECIFIED"] = 0;
                 values[valuesById[1] = "PANE_BGRA"] = 1;
                 values[valuesById[2] = "PANE_OPAQUE_BGRA"] = 2;
-                return values;
-            })();
-
-            /**
-             * PoseSource enum.
-             * @name eyepiece.rpc.v1.PoseSource
-             * @enum {number}
-             * @property {number} POSE_SOURCE_UNSPECIFIED=0 POSE_SOURCE_UNSPECIFIED value
-             * @property {number} POSE_SOURCE_MCU=3 POSE_SOURCE_MCU value
-             */
-            v1.PoseSource = (function() {
-                const valuesById = {}, values = Object.create(valuesById);
-                values[valuesById[0] = "POSE_SOURCE_UNSPECIFIED"] = 0;
-                values[valuesById[3] = "POSE_SOURCE_MCU"] = 3;
                 return values;
             })();
 
@@ -148,7 +130,6 @@ export const eyepiece = $root.eyepiece = (() => {
                  * @property {eyepiece.rpc.v1.IStart|null} [start] Envelope start
                  * @property {eyepiece.rpc.v1.IStop|null} [stop] Envelope stop
                  * @property {eyepiece.rpc.v1.IRestart|null} [restart] Envelope restart
-                 * @property {eyepiece.rpc.v1.IRecenter|null} [recenter] Envelope recenter
                  * @property {eyepiece.rpc.v1.IForceIdr|null} [forceIdr] Envelope forceIdr
                  * @property {eyepiece.rpc.v1.ISetPreview|null} [setPreview] Envelope setPreview
                  * @property {eyepiece.rpc.v1.ISetCommandLine|null} [setCommandLine] Envelope setCommandLine
@@ -158,7 +139,6 @@ export const eyepiece = $root.eyepiece = (() => {
                  * @property {eyepiece.rpc.v1.IState|null} [state] Envelope state
                  * @property {eyepiece.rpc.v1.IError|null} [error] Envelope error
                  * @property {eyepiece.rpc.v1.ILog|null} [log] Envelope log
-                 * @property {eyepiece.rpc.v1.IPose|null} [pose] Envelope pose
                  * @property {eyepiece.rpc.v1.IMetrics|null} [metrics] Envelope metrics
                  * @property {eyepiece.rpc.v1.IPreview|null} [preview] Envelope preview
                  * @property {boolean|null} [acknowledged] Envelope acknowledged
@@ -260,14 +240,6 @@ export const eyepiece = $root.eyepiece = (() => {
                 Envelope.prototype.restart = null;
 
                 /**
-                 * Envelope recenter.
-                 * @member {eyepiece.rpc.v1.IRecenter|null|undefined} recenter
-                 * @memberof eyepiece.rpc.v1.Envelope
-                 * @instance
-                 */
-                Envelope.prototype.recenter = null;
-
-                /**
                  * Envelope forceIdr.
                  * @member {eyepiece.rpc.v1.IForceIdr|null|undefined} forceIdr
                  * @memberof eyepiece.rpc.v1.Envelope
@@ -338,14 +310,6 @@ export const eyepiece = $root.eyepiece = (() => {
                  * @instance
                  */
                 Envelope.prototype.log = null;
-
-                /**
-                 * Envelope pose.
-                 * @member {eyepiece.rpc.v1.IPose|null|undefined} pose
-                 * @memberof eyepiece.rpc.v1.Envelope
-                 * @instance
-                 */
-                Envelope.prototype.pose = null;
 
                 /**
                  * Envelope metrics.
@@ -522,12 +486,12 @@ export const eyepiece = $root.eyepiece = (() => {
 
                 /**
                  * Envelope message.
-                 * @member {"getState"|"setProperties"|"start"|"stop"|"restart"|"recenter"|"forceIdr"|"setPreview"|"setCommandLine"|"listKmsOutputs"|"setGogglesSetting"|"pickVideoFile"|"state"|"error"|"log"|"pose"|"metrics"|"preview"|"acknowledged"|"kmsOutputs"|"goggles"|"pickedFile"|"video"|"ping"|"control"|"guiAlpha"|"pong"|"frame"|"info"|"keyRequest"|"guiAlphaAck"|"paneAlpha"|"paneAlphaAck"|"configure"|"configureAck"|undefined} message
+                 * @member {"getState"|"setProperties"|"start"|"stop"|"restart"|"forceIdr"|"setPreview"|"setCommandLine"|"listKmsOutputs"|"setGogglesSetting"|"pickVideoFile"|"state"|"error"|"log"|"metrics"|"preview"|"acknowledged"|"kmsOutputs"|"goggles"|"pickedFile"|"video"|"ping"|"control"|"guiAlpha"|"pong"|"frame"|"info"|"keyRequest"|"guiAlphaAck"|"paneAlpha"|"paneAlphaAck"|"configure"|"configureAck"|undefined} message
                  * @memberof eyepiece.rpc.v1.Envelope
                  * @instance
                  */
                 Object.defineProperty(Envelope.prototype, "message", {
-                    get: $util.oneOfGetter($oneOfFields = ["getState", "setProperties", "start", "stop", "restart", "recenter", "forceIdr", "setPreview", "setCommandLine", "listKmsOutputs", "setGogglesSetting", "pickVideoFile", "state", "error", "log", "pose", "metrics", "preview", "acknowledged", "kmsOutputs", "goggles", "pickedFile", "video", "ping", "control", "guiAlpha", "pong", "frame", "info", "keyRequest", "guiAlphaAck", "paneAlpha", "paneAlphaAck", "configure", "configureAck"]),
+                    get: $util.oneOfGetter($oneOfFields = ["getState", "setProperties", "start", "stop", "restart", "forceIdr", "setPreview", "setCommandLine", "listKmsOutputs", "setGogglesSetting", "pickVideoFile", "state", "error", "log", "metrics", "preview", "acknowledged", "kmsOutputs", "goggles", "pickedFile", "video", "ping", "control", "guiAlpha", "pong", "frame", "info", "keyRequest", "guiAlphaAck", "paneAlpha", "paneAlphaAck", "configure", "configureAck"]),
                     set: $util.oneOfSetter($oneOfFields)
                 });
 
@@ -575,8 +539,6 @@ export const eyepiece = $root.eyepiece = (() => {
                         $root.eyepiece.rpc.v1.Stop.encode(message.stop, writer.uint32(/* id 13, wireType 2 =*/106).fork(), q + 1).ldelim();
                     if (message.restart != null && Object.hasOwnProperty.call(message, "restart"))
                         $root.eyepiece.rpc.v1.Restart.encode(message.restart, writer.uint32(/* id 14, wireType 2 =*/114).fork(), q + 1).ldelim();
-                    if (message.recenter != null && Object.hasOwnProperty.call(message, "recenter"))
-                        $root.eyepiece.rpc.v1.Recenter.encode(message.recenter, writer.uint32(/* id 15, wireType 2 =*/122).fork(), q + 1).ldelim();
                     if (message.forceIdr != null && Object.hasOwnProperty.call(message, "forceIdr"))
                         $root.eyepiece.rpc.v1.ForceIdr.encode(message.forceIdr, writer.uint32(/* id 16, wireType 2 =*/130).fork(), q + 1).ldelim();
                     if (message.setPreview != null && Object.hasOwnProperty.call(message, "setPreview"))
@@ -595,8 +557,6 @@ export const eyepiece = $root.eyepiece = (() => {
                         $root.eyepiece.rpc.v1.Error.encode(message.error, writer.uint32(/* id 31, wireType 2 =*/250).fork(), q + 1).ldelim();
                     if (message.log != null && Object.hasOwnProperty.call(message, "log"))
                         $root.eyepiece.rpc.v1.Log.encode(message.log, writer.uint32(/* id 32, wireType 2 =*/258).fork(), q + 1).ldelim();
-                    if (message.pose != null && Object.hasOwnProperty.call(message, "pose"))
-                        $root.eyepiece.rpc.v1.Pose.encode(message.pose, writer.uint32(/* id 33, wireType 2 =*/266).fork(), q + 1).ldelim();
                     if (message.metrics != null && Object.hasOwnProperty.call(message, "metrics"))
                         $root.eyepiece.rpc.v1.Metrics.encode(message.metrics, writer.uint32(/* id 34, wireType 2 =*/274).fork(), q + 1).ldelim();
                     if (message.preview != null && Object.hasOwnProperty.call(message, "preview"))
@@ -717,10 +677,6 @@ export const eyepiece = $root.eyepiece = (() => {
                                 message.restart = $root.eyepiece.rpc.v1.Restart.decode(reader, reader.uint32(), undefined, long + 1);
                                 break;
                             }
-                        case 15: {
-                                message.recenter = $root.eyepiece.rpc.v1.Recenter.decode(reader, reader.uint32(), undefined, long + 1);
-                                break;
-                            }
                         case 16: {
                                 message.forceIdr = $root.eyepiece.rpc.v1.ForceIdr.decode(reader, reader.uint32(), undefined, long + 1);
                                 break;
@@ -755,10 +711,6 @@ export const eyepiece = $root.eyepiece = (() => {
                             }
                         case 32: {
                                 message.log = $root.eyepiece.rpc.v1.Log.decode(reader, reader.uint32(), undefined, long + 1);
-                                break;
-                            }
-                        case 33: {
-                                message.pose = $root.eyepiece.rpc.v1.Pose.decode(reader, reader.uint32(), undefined, long + 1);
                                 break;
                             }
                         case 34: {
@@ -945,16 +897,6 @@ export const eyepiece = $root.eyepiece = (() => {
                                 return "restart." + error;
                         }
                     }
-                    if (message.recenter != null && Object.hasOwnProperty.call(message, "recenter")) {
-                        if (properties.message === 1)
-                            return "message: multiple values";
-                        properties.message = 1;
-                        {
-                            let error = $root.eyepiece.rpc.v1.Recenter.verify(message.recenter, long + 1);
-                            if (error)
-                                return "recenter." + error;
-                        }
-                    }
                     if (message.forceIdr != null && Object.hasOwnProperty.call(message, "forceIdr")) {
                         if (properties.message === 1)
                             return "message: multiple values";
@@ -1043,16 +985,6 @@ export const eyepiece = $root.eyepiece = (() => {
                             let error = $root.eyepiece.rpc.v1.Log.verify(message.log, long + 1);
                             if (error)
                                 return "log." + error;
-                        }
-                    }
-                    if (message.pose != null && Object.hasOwnProperty.call(message, "pose")) {
-                        if (properties.message === 1)
-                            return "message: multiple values";
-                        properties.message = 1;
-                        {
-                            let error = $root.eyepiece.rpc.v1.Pose.verify(message.pose, long + 1);
-                            if (error)
-                                return "pose." + error;
                         }
                     }
                     if (message.metrics != null && Object.hasOwnProperty.call(message, "metrics")) {
@@ -1294,11 +1226,6 @@ export const eyepiece = $root.eyepiece = (() => {
                             throw TypeError(".eyepiece.rpc.v1.Envelope.restart: object expected");
                         message.restart = $root.eyepiece.rpc.v1.Restart.fromObject(object.restart, long + 1);
                     }
-                    if (object.recenter != null) {
-                        if (!$util.isObject(object.recenter))
-                            throw TypeError(".eyepiece.rpc.v1.Envelope.recenter: object expected");
-                        message.recenter = $root.eyepiece.rpc.v1.Recenter.fromObject(object.recenter, long + 1);
-                    }
                     if (object.forceIdr != null) {
                         if (!$util.isObject(object.forceIdr))
                             throw TypeError(".eyepiece.rpc.v1.Envelope.forceIdr: object expected");
@@ -1343,11 +1270,6 @@ export const eyepiece = $root.eyepiece = (() => {
                         if (!$util.isObject(object.log))
                             throw TypeError(".eyepiece.rpc.v1.Envelope.log: object expected");
                         message.log = $root.eyepiece.rpc.v1.Log.fromObject(object.log, long + 1);
-                    }
-                    if (object.pose != null) {
-                        if (!$util.isObject(object.pose))
-                            throw TypeError(".eyepiece.rpc.v1.Envelope.pose: object expected");
-                        message.pose = $root.eyepiece.rpc.v1.Pose.fromObject(object.pose, long + 1);
                     }
                     if (object.metrics != null) {
                         if (!$util.isObject(object.metrics))
@@ -1501,11 +1423,6 @@ export const eyepiece = $root.eyepiece = (() => {
                         if (options.oneofs)
                             object.message = "restart";
                     }
-                    if (message.recenter != null && Object.hasOwnProperty.call(message, "recenter")) {
-                        object.recenter = $root.eyepiece.rpc.v1.Recenter.toObject(message.recenter, options, q + 1);
-                        if (options.oneofs)
-                            object.message = "recenter";
-                    }
                     if (message.forceIdr != null && Object.hasOwnProperty.call(message, "forceIdr")) {
                         object.forceIdr = $root.eyepiece.rpc.v1.ForceIdr.toObject(message.forceIdr, options, q + 1);
                         if (options.oneofs)
@@ -1550,11 +1467,6 @@ export const eyepiece = $root.eyepiece = (() => {
                         object.log = $root.eyepiece.rpc.v1.Log.toObject(message.log, options, q + 1);
                         if (options.oneofs)
                             object.message = "log";
-                    }
-                    if (message.pose != null && Object.hasOwnProperty.call(message, "pose")) {
-                        object.pose = $root.eyepiece.rpc.v1.Pose.toObject(message.pose, options, q + 1);
-                        if (options.oneofs)
-                            object.message = "pose";
                     }
                     if (message.metrics != null && Object.hasOwnProperty.call(message, "metrics")) {
                         object.metrics = $root.eyepiece.rpc.v1.Metrics.toObject(message.metrics, options, q + 1);
@@ -3714,210 +3626,6 @@ export const eyepiece = $root.eyepiece = (() => {
                 return Restart;
             })();
 
-            v1.Recenter = (function() {
-
-                /**
-                 * Properties of a Recenter.
-                 * @memberof eyepiece.rpc.v1
-                 * @interface IRecenter
-                 */
-
-                /**
-                 * Constructs a new Recenter.
-                 * @memberof eyepiece.rpc.v1
-                 * @classdesc Represents a Recenter.
-                 * @implements IRecenter
-                 * @constructor
-                 * @param {eyepiece.rpc.v1.IRecenter=} [properties] Properties to set
-                 */
-                function Recenter(properties) {
-                    if (properties)
-                        for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
-                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
-                                this[keys[i]] = properties[keys[i]];
-                }
-
-                /**
-                 * Creates a new Recenter instance using the specified properties.
-                 * @function create
-                 * @memberof eyepiece.rpc.v1.Recenter
-                 * @static
-                 * @param {eyepiece.rpc.v1.IRecenter=} [properties] Properties to set
-                 * @returns {eyepiece.rpc.v1.Recenter} Recenter instance
-                 */
-                Recenter.create = function create(properties) {
-                    return new Recenter(properties);
-                };
-
-                /**
-                 * Encodes the specified Recenter message. Does not implicitly {@link eyepiece.rpc.v1.Recenter.verify|verify} messages.
-                 * @function encode
-                 * @memberof eyepiece.rpc.v1.Recenter
-                 * @static
-                 * @param {eyepiece.rpc.v1.IRecenter} message Recenter message or plain object to encode
-                 * @param {$protobuf.Writer} [writer] Writer to encode to
-                 * @returns {$protobuf.Writer} Writer
-                 */
-                Recenter.encode = function encode(message, writer, q) {
-                    if (!writer)
-                        writer = $Writer.create();
-                    if (q === undefined)
-                        q = 0;
-                    if (q > $util.recursionLimit)
-                        throw Error("max depth exceeded");
-                    return writer;
-                };
-
-                /**
-                 * Encodes the specified Recenter message, length delimited. Does not implicitly {@link eyepiece.rpc.v1.Recenter.verify|verify} messages.
-                 * @function encodeDelimited
-                 * @memberof eyepiece.rpc.v1.Recenter
-                 * @static
-                 * @param {eyepiece.rpc.v1.IRecenter} message Recenter message or plain object to encode
-                 * @param {$protobuf.Writer} [writer] Writer to encode to
-                 * @returns {$protobuf.Writer} Writer
-                 */
-                Recenter.encodeDelimited = function encodeDelimited(message, writer) {
-                    return this.encode(message, writer && writer.len ? writer.fork() : writer).ldelim();
-                };
-
-                /**
-                 * Decodes a Recenter message from the specified reader or buffer.
-                 * @function decode
-                 * @memberof eyepiece.rpc.v1.Recenter
-                 * @static
-                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
-                 * @param {number} [length] Message length if known beforehand
-                 * @returns {eyepiece.rpc.v1.Recenter} Recenter
-                 * @throws {Error} If the payload is not a reader or valid buffer
-                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
-                 */
-                Recenter.decode = function decode(reader, length, error, long) {
-                    if (!(reader instanceof $Reader))
-                        reader = $Reader.create(reader);
-                    if (long === undefined)
-                        long = 0;
-                    if (long > $Reader.recursionLimit)
-                        throw Error("maximum nesting depth exceeded");
-                    let end, message;
-                    if (length === undefined)
-                        end = reader.len;
-                    else {
-                        end = reader.pos + length;
-                        if (end > reader.len)
-                            throw RangeError("index out of range");
-                        length = reader.len;
-                        reader.len = end;
-                    }
-                    message = new $root.eyepiece.rpc.v1.Recenter();
-                    while (reader.pos < end) {
-                        let tag = reader.uint32();
-                        if (tag === error)
-                            break;
-                        switch (tag >>> 3) {
-                        default:
-                            reader.skipType(tag & 7, long);
-                            break;
-                        }
-                    }
-                    if (length !== undefined) {
-                        if (reader.pos !== end)
-                            throw RangeError("index out of range");
-                        reader.len = length;
-                    }
-                    return message;
-                };
-
-                /**
-                 * Decodes a Recenter message from the specified reader or buffer, length delimited.
-                 * @function decodeDelimited
-                 * @memberof eyepiece.rpc.v1.Recenter
-                 * @static
-                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
-                 * @returns {eyepiece.rpc.v1.Recenter} Recenter
-                 * @throws {Error} If the payload is not a reader or valid buffer
-                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
-                 */
-                Recenter.decodeDelimited = function decodeDelimited(reader) {
-                    if (!(reader instanceof $Reader))
-                        reader = new $Reader(reader);
-                    return this.decode(reader, reader.uint32());
-                };
-
-                /**
-                 * Verifies a Recenter message.
-                 * @function verify
-                 * @memberof eyepiece.rpc.v1.Recenter
-                 * @static
-                 * @param {Object.<string,*>} message Plain object to verify
-                 * @returns {string|null} `null` if valid, otherwise the reason why it is not
-                 */
-                Recenter.verify = function verify(message, long) {
-                    if (typeof message !== "object" || message === null)
-                        return "object expected";
-                    if (long === undefined)
-                        long = 0;
-                    if (long > $util.recursionLimit)
-                        return "maximum nesting depth exceeded";
-                    return null;
-                };
-
-                /**
-                 * Creates a Recenter message from a plain object. Also converts values to their respective internal types.
-                 * @function fromObject
-                 * @memberof eyepiece.rpc.v1.Recenter
-                 * @static
-                 * @param {Object.<string,*>} object Plain object
-                 * @returns {eyepiece.rpc.v1.Recenter} Recenter
-                 */
-                Recenter.fromObject = function fromObject(object, long) {
-                    if (object instanceof $root.eyepiece.rpc.v1.Recenter)
-                        return object;
-                    return new $root.eyepiece.rpc.v1.Recenter();
-                };
-
-                /**
-                 * Creates a plain object from a Recenter message. Also converts values to other types if specified.
-                 * @function toObject
-                 * @memberof eyepiece.rpc.v1.Recenter
-                 * @static
-                 * @param {eyepiece.rpc.v1.Recenter} message Recenter
-                 * @param {$protobuf.IConversionOptions} [options] Conversion options
-                 * @returns {Object.<string,*>} Plain object
-                 */
-                Recenter.toObject = function toObject() {
-                    return {};
-                };
-
-                /**
-                 * Converts this Recenter to JSON.
-                 * @function toJSON
-                 * @memberof eyepiece.rpc.v1.Recenter
-                 * @instance
-                 * @returns {Object.<string,*>} JSON object
-                 */
-                Recenter.prototype.toJSON = function toJSON() {
-                    return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
-                };
-
-                /**
-                 * Gets the default type url for Recenter
-                 * @function getTypeUrl
-                 * @memberof eyepiece.rpc.v1.Recenter
-                 * @static
-                 * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
-                 * @returns {string} The default type url
-                 */
-                Recenter.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
-                    if (typeUrlPrefix === undefined) {
-                        typeUrlPrefix = "type.googleapis.com";
-                    }
-                    return typeUrlPrefix + "/eyepiece.rpc.v1.Recenter";
-                };
-
-                return Recenter;
-            })();
-
             v1.ForceIdr = (function() {
 
                 /**
@@ -6033,380 +5741,6 @@ export const eyepiece = $root.eyepiece = (() => {
                 return Log;
             })();
 
-            v1.Pose = (function() {
-
-                /**
-                 * Properties of a Pose.
-                 * @memberof eyepiece.rpc.v1
-                 * @interface IPose
-                 * @property {number|null} [yaw] Pose yaw
-                 * @property {number|null} [pitch] Pose pitch
-                 * @property {number|null} [roll] Pose roll
-                 * @property {number|Long|null} [deviceUs] Pose deviceUs
-                 * @property {boolean|null} [active] Pose active
-                 * @property {number|null} [source] Pose source
-                 */
-
-                /**
-                 * Constructs a new Pose.
-                 * @memberof eyepiece.rpc.v1
-                 * @classdesc Represents a Pose.
-                 * @implements IPose
-                 * @constructor
-                 * @param {eyepiece.rpc.v1.IPose=} [properties] Properties to set
-                 */
-                function Pose(properties) {
-                    if (properties)
-                        for (let keys = Object.keys(properties), i = 0; i < keys.length; ++i)
-                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
-                                this[keys[i]] = properties[keys[i]];
-                }
-
-                /**
-                 * Pose yaw.
-                 * @member {number} yaw
-                 * @memberof eyepiece.rpc.v1.Pose
-                 * @instance
-                 */
-                Pose.prototype.yaw = 0;
-
-                /**
-                 * Pose pitch.
-                 * @member {number} pitch
-                 * @memberof eyepiece.rpc.v1.Pose
-                 * @instance
-                 */
-                Pose.prototype.pitch = 0;
-
-                /**
-                 * Pose roll.
-                 * @member {number} roll
-                 * @memberof eyepiece.rpc.v1.Pose
-                 * @instance
-                 */
-                Pose.prototype.roll = 0;
-
-                /**
-                 * Pose deviceUs.
-                 * @member {number|Long} deviceUs
-                 * @memberof eyepiece.rpc.v1.Pose
-                 * @instance
-                 */
-                Pose.prototype.deviceUs = $util.Long ? $util.Long.fromBits(0,0,true) : 0;
-
-                /**
-                 * Pose active.
-                 * @member {boolean} active
-                 * @memberof eyepiece.rpc.v1.Pose
-                 * @instance
-                 */
-                Pose.prototype.active = false;
-
-                /**
-                 * Pose source.
-                 * @member {number} source
-                 * @memberof eyepiece.rpc.v1.Pose
-                 * @instance
-                 */
-                Pose.prototype.source = 0;
-
-                /**
-                 * Creates a new Pose instance using the specified properties.
-                 * @function create
-                 * @memberof eyepiece.rpc.v1.Pose
-                 * @static
-                 * @param {eyepiece.rpc.v1.IPose=} [properties] Properties to set
-                 * @returns {eyepiece.rpc.v1.Pose} Pose instance
-                 */
-                Pose.create = function create(properties) {
-                    return new Pose(properties);
-                };
-
-                /**
-                 * Encodes the specified Pose message. Does not implicitly {@link eyepiece.rpc.v1.Pose.verify|verify} messages.
-                 * @function encode
-                 * @memberof eyepiece.rpc.v1.Pose
-                 * @static
-                 * @param {eyepiece.rpc.v1.IPose} message Pose message or plain object to encode
-                 * @param {$protobuf.Writer} [writer] Writer to encode to
-                 * @returns {$protobuf.Writer} Writer
-                 */
-                Pose.encode = function encode(message, writer, q) {
-                    if (!writer)
-                        writer = $Writer.create();
-                    if (q === undefined)
-                        q = 0;
-                    if (q > $util.recursionLimit)
-                        throw Error("max depth exceeded");
-                    if (message.yaw != null && Object.hasOwnProperty.call(message, "yaw"))
-                        writer.uint32(/* id 1, wireType 5 =*/13).float(message.yaw);
-                    if (message.pitch != null && Object.hasOwnProperty.call(message, "pitch"))
-                        writer.uint32(/* id 2, wireType 5 =*/21).float(message.pitch);
-                    if (message.roll != null && Object.hasOwnProperty.call(message, "roll"))
-                        writer.uint32(/* id 3, wireType 5 =*/29).float(message.roll);
-                    if (message.deviceUs != null && Object.hasOwnProperty.call(message, "deviceUs"))
-                        writer.uint32(/* id 4, wireType 0 =*/32).uint64(message.deviceUs);
-                    if (message.active != null && Object.hasOwnProperty.call(message, "active"))
-                        writer.uint32(/* id 5, wireType 0 =*/40).bool(message.active);
-                    if (message.source != null && Object.hasOwnProperty.call(message, "source"))
-                        writer.uint32(/* id 6, wireType 0 =*/48).uint32(message.source);
-                    return writer;
-                };
-
-                /**
-                 * Encodes the specified Pose message, length delimited. Does not implicitly {@link eyepiece.rpc.v1.Pose.verify|verify} messages.
-                 * @function encodeDelimited
-                 * @memberof eyepiece.rpc.v1.Pose
-                 * @static
-                 * @param {eyepiece.rpc.v1.IPose} message Pose message or plain object to encode
-                 * @param {$protobuf.Writer} [writer] Writer to encode to
-                 * @returns {$protobuf.Writer} Writer
-                 */
-                Pose.encodeDelimited = function encodeDelimited(message, writer) {
-                    return this.encode(message, writer && writer.len ? writer.fork() : writer).ldelim();
-                };
-
-                /**
-                 * Decodes a Pose message from the specified reader or buffer.
-                 * @function decode
-                 * @memberof eyepiece.rpc.v1.Pose
-                 * @static
-                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
-                 * @param {number} [length] Message length if known beforehand
-                 * @returns {eyepiece.rpc.v1.Pose} Pose
-                 * @throws {Error} If the payload is not a reader or valid buffer
-                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
-                 */
-                Pose.decode = function decode(reader, length, error, long) {
-                    if (!(reader instanceof $Reader))
-                        reader = $Reader.create(reader);
-                    if (long === undefined)
-                        long = 0;
-                    if (long > $Reader.recursionLimit)
-                        throw Error("maximum nesting depth exceeded");
-                    let end, message;
-                    if (length === undefined)
-                        end = reader.len;
-                    else {
-                        end = reader.pos + length;
-                        if (end > reader.len)
-                            throw RangeError("index out of range");
-                        length = reader.len;
-                        reader.len = end;
-                    }
-                    message = new $root.eyepiece.rpc.v1.Pose();
-                    while (reader.pos < end) {
-                        let tag = reader.uint32();
-                        if (tag === error)
-                            break;
-                        switch (tag >>> 3) {
-                        case 1: {
-                                message.yaw = reader.float();
-                                break;
-                            }
-                        case 2: {
-                                message.pitch = reader.float();
-                                break;
-                            }
-                        case 3: {
-                                message.roll = reader.float();
-                                break;
-                            }
-                        case 4: {
-                                message.deviceUs = reader.uint64();
-                                break;
-                            }
-                        case 5: {
-                                message.active = reader.bool();
-                                break;
-                            }
-                        case 6: {
-                                message.source = reader.uint32();
-                                break;
-                            }
-                        default:
-                            reader.skipType(tag & 7, long);
-                            break;
-                        }
-                    }
-                    if (length !== undefined) {
-                        if (reader.pos !== end)
-                            throw RangeError("index out of range");
-                        reader.len = length;
-                    }
-                    return message;
-                };
-
-                /**
-                 * Decodes a Pose message from the specified reader or buffer, length delimited.
-                 * @function decodeDelimited
-                 * @memberof eyepiece.rpc.v1.Pose
-                 * @static
-                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
-                 * @returns {eyepiece.rpc.v1.Pose} Pose
-                 * @throws {Error} If the payload is not a reader or valid buffer
-                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
-                 */
-                Pose.decodeDelimited = function decodeDelimited(reader) {
-                    if (!(reader instanceof $Reader))
-                        reader = new $Reader(reader);
-                    return this.decode(reader, reader.uint32());
-                };
-
-                /**
-                 * Verifies a Pose message.
-                 * @function verify
-                 * @memberof eyepiece.rpc.v1.Pose
-                 * @static
-                 * @param {Object.<string,*>} message Plain object to verify
-                 * @returns {string|null} `null` if valid, otherwise the reason why it is not
-                 */
-                Pose.verify = function verify(message, long) {
-                    if (typeof message !== "object" || message === null)
-                        return "object expected";
-                    if (long === undefined)
-                        long = 0;
-                    if (long > $util.recursionLimit)
-                        return "maximum nesting depth exceeded";
-                    if (message.yaw != null && Object.hasOwnProperty.call(message, "yaw"))
-                        if (typeof message.yaw !== "number")
-                            return "yaw: number expected";
-                    if (message.pitch != null && Object.hasOwnProperty.call(message, "pitch"))
-                        if (typeof message.pitch !== "number")
-                            return "pitch: number expected";
-                    if (message.roll != null && Object.hasOwnProperty.call(message, "roll"))
-                        if (typeof message.roll !== "number")
-                            return "roll: number expected";
-                    if (message.deviceUs != null && Object.hasOwnProperty.call(message, "deviceUs"))
-                        if (!$util.isInteger(message.deviceUs) && !(message.deviceUs && $util.isInteger(message.deviceUs.low) && $util.isInteger(message.deviceUs.high)))
-                            return "deviceUs: integer|Long expected";
-                    if (message.active != null && Object.hasOwnProperty.call(message, "active"))
-                        if (typeof message.active !== "boolean")
-                            return "active: boolean expected";
-                    if (message.source != null && Object.hasOwnProperty.call(message, "source"))
-                        if (!$util.isInteger(message.source))
-                            return "source: integer expected";
-                    return null;
-                };
-
-                /**
-                 * Creates a Pose message from a plain object. Also converts values to their respective internal types.
-                 * @function fromObject
-                 * @memberof eyepiece.rpc.v1.Pose
-                 * @static
-                 * @param {Object.<string,*>} object Plain object
-                 * @returns {eyepiece.rpc.v1.Pose} Pose
-                 */
-                Pose.fromObject = function fromObject(object, long) {
-                    if (object instanceof $root.eyepiece.rpc.v1.Pose)
-                        return object;
-                    if (!$util.isObject(object))
-                        throw TypeError(".eyepiece.rpc.v1.Pose: object expected");
-                    if (long === undefined)
-                        long = 0;
-                    if (long > $util.recursionLimit)
-                        throw Error("maximum nesting depth exceeded");
-                    let message = new $root.eyepiece.rpc.v1.Pose();
-                    if (object.yaw != null)
-                        message.yaw = Number(object.yaw);
-                    if (object.pitch != null)
-                        message.pitch = Number(object.pitch);
-                    if (object.roll != null)
-                        message.roll = Number(object.roll);
-                    if (object.deviceUs != null)
-                        if ($util.Long)
-                            message.deviceUs = $util.Long.fromValue(object.deviceUs, true);
-                        else if (typeof object.deviceUs === "string")
-                            message.deviceUs = parseInt(object.deviceUs, 10);
-                        else if (typeof object.deviceUs === "number")
-                            message.deviceUs = object.deviceUs;
-                        else if (typeof object.deviceUs === "object")
-                            message.deviceUs = new $util.LongBits(object.deviceUs.low >>> 0, object.deviceUs.high >>> 0).toNumber(true);
-                    if (object.active != null)
-                        message.active = Boolean(object.active);
-                    if (object.source != null)
-                        message.source = object.source >>> 0;
-                    return message;
-                };
-
-                /**
-                 * Creates a plain object from a Pose message. Also converts values to other types if specified.
-                 * @function toObject
-                 * @memberof eyepiece.rpc.v1.Pose
-                 * @static
-                 * @param {eyepiece.rpc.v1.Pose} message Pose
-                 * @param {$protobuf.IConversionOptions} [options] Conversion options
-                 * @returns {Object.<string,*>} Plain object
-                 */
-                Pose.toObject = function toObject(message, options, q) {
-                    if (!options)
-                        options = {};
-                    if (q === undefined)
-                        q = 0;
-                    if (q > $util.recursionLimit)
-                        throw Error("max depth exceeded");
-                    let object = {};
-                    if (options.defaults) {
-                        object.yaw = 0;
-                        object.pitch = 0;
-                        object.roll = 0;
-                        if ($util.Long) {
-                            let long = new $util.Long(0, 0, true);
-                            object.deviceUs = options.longs === String ? long.toString() : options.longs === Number ? long.toNumber() : typeof BigInt !== "undefined" && options.longs === BigInt ? long.toBigInt() : long;
-                        } else
-                            object.deviceUs = options.longs === String ? "0" : typeof BigInt !== "undefined" && options.longs === BigInt ? BigInt("0") : 0;
-                        object.active = false;
-                        object.source = 0;
-                    }
-                    if (message.yaw != null && Object.hasOwnProperty.call(message, "yaw"))
-                        object.yaw = options.json && !isFinite(message.yaw) ? String(message.yaw) : message.yaw;
-                    if (message.pitch != null && Object.hasOwnProperty.call(message, "pitch"))
-                        object.pitch = options.json && !isFinite(message.pitch) ? String(message.pitch) : message.pitch;
-                    if (message.roll != null && Object.hasOwnProperty.call(message, "roll"))
-                        object.roll = options.json && !isFinite(message.roll) ? String(message.roll) : message.roll;
-                    if (message.deviceUs != null && Object.hasOwnProperty.call(message, "deviceUs"))
-                        if (typeof BigInt !== "undefined" && options.longs === BigInt)
-                            object.deviceUs = typeof message.deviceUs === "number" ? BigInt(message.deviceUs) : $util.Long.fromBits(message.deviceUs.low >>> 0, message.deviceUs.high >>> 0, true).toBigInt();
-                        else if (typeof message.deviceUs === "number")
-                            object.deviceUs = options.longs === String ? String(message.deviceUs) : message.deviceUs;
-                        else
-                            object.deviceUs = options.longs === String ? $util.Long.prototype.toString.call(message.deviceUs) : options.longs === Number ? new $util.LongBits(message.deviceUs.low >>> 0, message.deviceUs.high >>> 0).toNumber(true) : message.deviceUs;
-                    if (message.active != null && Object.hasOwnProperty.call(message, "active"))
-                        object.active = message.active;
-                    if (message.source != null && Object.hasOwnProperty.call(message, "source"))
-                        object.source = message.source;
-                    return object;
-                };
-
-                /**
-                 * Converts this Pose to JSON.
-                 * @function toJSON
-                 * @memberof eyepiece.rpc.v1.Pose
-                 * @instance
-                 * @returns {Object.<string,*>} JSON object
-                 */
-                Pose.prototype.toJSON = function toJSON() {
-                    return this.constructor.toObject(this, $protobuf.util.toJSONOptions);
-                };
-
-                /**
-                 * Gets the default type url for Pose
-                 * @function getTypeUrl
-                 * @memberof eyepiece.rpc.v1.Pose
-                 * @static
-                 * @param {string} [typeUrlPrefix] your custom typeUrlPrefix(default "type.googleapis.com")
-                 * @returns {string} The default type url
-                 */
-                Pose.getTypeUrl = function getTypeUrl(typeUrlPrefix) {
-                    if (typeUrlPrefix === undefined) {
-                        typeUrlPrefix = "type.googleapis.com";
-                    }
-                    return typeUrlPrefix + "/eyepiece.rpc.v1.Pose";
-                };
-
-                return Pose;
-            })();
-
             v1.Metrics = (function() {
 
                 /**
@@ -6436,7 +5770,6 @@ export const eyepiece = $root.eyepiece = (() => {
                  * @property {number|null} [skipped] Metrics skipped
                  * @property {number|null} [idr] Metrics idr
                  * @property {number|null} [capturedFps] Metrics capturedFps
-                 * @property {number|null} [poseHz] Metrics poseHz
                  * @property {number|null} [rttMs] Metrics rttMs
                  * @property {number|null} [reportIntervalS] Metrics reportIntervalS
                  * @property {number|null} [sampledAtMs] Metrics sampledAtMs
@@ -6642,14 +5975,6 @@ export const eyepiece = $root.eyepiece = (() => {
                 Metrics.prototype.capturedFps = 0;
 
                 /**
-                 * Metrics poseHz.
-                 * @member {number} poseHz
-                 * @memberof eyepiece.rpc.v1.Metrics
-                 * @instance
-                 */
-                Metrics.prototype.poseHz = 0;
-
-                /**
                  * Metrics rttMs.
                  * @member {number} rttMs
                  * @memberof eyepiece.rpc.v1.Metrics
@@ -6747,8 +6072,6 @@ export const eyepiece = $root.eyepiece = (() => {
                         writer.uint32(/* id 22, wireType 0 =*/176).uint32(message.idr);
                     if (message.capturedFps != null && Object.hasOwnProperty.call(message, "capturedFps"))
                         writer.uint32(/* id 23, wireType 1 =*/185).double(message.capturedFps);
-                    if (message.poseHz != null && Object.hasOwnProperty.call(message, "poseHz"))
-                        writer.uint32(/* id 24, wireType 1 =*/193).double(message.poseHz);
                     if (message.rttMs != null && Object.hasOwnProperty.call(message, "rttMs"))
                         writer.uint32(/* id 25, wireType 1 =*/201).double(message.rttMs);
                     if (message.reportIntervalS != null && Object.hasOwnProperty.call(message, "reportIntervalS"))
@@ -6897,10 +6220,6 @@ export const eyepiece = $root.eyepiece = (() => {
                                 message.capturedFps = reader.double();
                                 break;
                             }
-                        case 24: {
-                                message.poseHz = reader.double();
-                                break;
-                            }
                         case 25: {
                                 message.rttMs = reader.double();
                                 break;
@@ -7026,9 +6345,6 @@ export const eyepiece = $root.eyepiece = (() => {
                     if (message.capturedFps != null && Object.hasOwnProperty.call(message, "capturedFps"))
                         if (typeof message.capturedFps !== "number")
                             return "capturedFps: number expected";
-                    if (message.poseHz != null && Object.hasOwnProperty.call(message, "poseHz"))
-                        if (typeof message.poseHz !== "number")
-                            return "poseHz: number expected";
                     if (message.rttMs != null && Object.hasOwnProperty.call(message, "rttMs"))
                         if (typeof message.rttMs !== "number")
                             return "rttMs: number expected";
@@ -7105,8 +6421,6 @@ export const eyepiece = $root.eyepiece = (() => {
                         message.idr = object.idr >>> 0;
                     if (object.capturedFps != null)
                         message.capturedFps = Number(object.capturedFps);
-                    if (object.poseHz != null)
-                        message.poseHz = Number(object.poseHz);
                     if (object.rttMs != null)
                         message.rttMs = Number(object.rttMs);
                     if (object.reportIntervalS != null)
@@ -7157,7 +6471,6 @@ export const eyepiece = $root.eyepiece = (() => {
                         object.skipped = 0;
                         object.idr = 0;
                         object.capturedFps = 0;
-                        object.poseHz = 0;
                         object.rttMs = 0;
                         object.reportIntervalS = 0;
                         object.sampledAtMs = 0;
@@ -7208,8 +6521,6 @@ export const eyepiece = $root.eyepiece = (() => {
                         object.idr = message.idr;
                     if (message.capturedFps != null && Object.hasOwnProperty.call(message, "capturedFps"))
                         object.capturedFps = options.json && !isFinite(message.capturedFps) ? String(message.capturedFps) : message.capturedFps;
-                    if (message.poseHz != null && Object.hasOwnProperty.call(message, "poseHz"))
-                        object.poseHz = options.json && !isFinite(message.poseHz) ? String(message.poseHz) : message.poseHz;
                     if (message.rttMs != null && Object.hasOwnProperty.call(message, "rttMs"))
                         object.rttMs = options.json && !isFinite(message.rttMs) ? String(message.rttMs) : message.rttMs;
                     if (message.reportIntervalS != null && Object.hasOwnProperty.call(message, "reportIntervalS"))
@@ -8746,7 +8057,6 @@ export const eyepiece = $root.eyepiece = (() => {
                  * @memberof eyepiece.rpc.v1
                  * @interface IControl
                  * @property {number|null} [operation] Control operation
-                 * @property {boolean|null} [enabled] Control enabled
                  */
 
                 /**
@@ -8771,14 +8081,6 @@ export const eyepiece = $root.eyepiece = (() => {
                  * @instance
                  */
                 Control.prototype.operation = 0;
-
-                /**
-                 * Control enabled.
-                 * @member {boolean} enabled
-                 * @memberof eyepiece.rpc.v1.Control
-                 * @instance
-                 */
-                Control.prototype.enabled = false;
 
                 /**
                  * Creates a new Control instance using the specified properties.
@@ -8810,8 +8112,6 @@ export const eyepiece = $root.eyepiece = (() => {
                         throw Error("max depth exceeded");
                     if (message.operation != null && Object.hasOwnProperty.call(message, "operation"))
                         writer.uint32(/* id 1, wireType 0 =*/8).uint32(message.operation);
-                    if (message.enabled != null && Object.hasOwnProperty.call(message, "enabled"))
-                        writer.uint32(/* id 2, wireType 0 =*/16).bool(message.enabled);
                     return writer;
                 };
 
@@ -8866,10 +8166,6 @@ export const eyepiece = $root.eyepiece = (() => {
                                 message.operation = reader.uint32();
                                 break;
                             }
-                        case 2: {
-                                message.enabled = reader.bool();
-                                break;
-                            }
                         default:
                             reader.skipType(tag & 7, long);
                             break;
@@ -8917,9 +8213,6 @@ export const eyepiece = $root.eyepiece = (() => {
                     if (message.operation != null && Object.hasOwnProperty.call(message, "operation"))
                         if (!$util.isInteger(message.operation))
                             return "operation: integer expected";
-                    if (message.enabled != null && Object.hasOwnProperty.call(message, "enabled"))
-                        if (typeof message.enabled !== "boolean")
-                            return "enabled: boolean expected";
                     return null;
                 };
 
@@ -8943,8 +8236,6 @@ export const eyepiece = $root.eyepiece = (() => {
                     let message = new $root.eyepiece.rpc.v1.Control();
                     if (object.operation != null)
                         message.operation = object.operation >>> 0;
-                    if (object.enabled != null)
-                        message.enabled = Boolean(object.enabled);
                     return message;
                 };
 
@@ -8965,14 +8256,10 @@ export const eyepiece = $root.eyepiece = (() => {
                     if (q > $util.recursionLimit)
                         throw Error("max depth exceeded");
                     let object = {};
-                    if (options.defaults) {
+                    if (options.defaults)
                         object.operation = 0;
-                        object.enabled = false;
-                    }
                     if (message.operation != null && Object.hasOwnProperty.call(message, "operation"))
                         object.operation = message.operation;
-                    if (message.enabled != null && Object.hasOwnProperty.call(message, "enabled"))
-                        object.enabled = message.enabled;
                     return object;
                 };
 
@@ -10870,7 +10157,6 @@ export const eyepiece = $root.eyepiece = (() => {
                  * @property {number|null} [framebufferWidth] Info framebufferWidth
                  * @property {number|null} [framebufferHeight] Info framebufferHeight
                  * @property {number|null} [decoder] Info decoder
-                 * @property {number|null} [headtrack] Info headtrack
                  * @property {number|null} [flags] Info flags
                  */
 
@@ -10922,14 +10208,6 @@ export const eyepiece = $root.eyepiece = (() => {
                 Info.prototype.decoder = 0;
 
                 /**
-                 * Info headtrack.
-                 * @member {number} headtrack
-                 * @memberof eyepiece.rpc.v1.Info
-                 * @instance
-                 */
-                Info.prototype.headtrack = 0;
-
-                /**
                  * Info flags.
                  * @member {number} flags
                  * @memberof eyepiece.rpc.v1.Info
@@ -10973,8 +10251,6 @@ export const eyepiece = $root.eyepiece = (() => {
                         writer.uint32(/* id 3, wireType 0 =*/24).uint32(message.framebufferHeight);
                     if (message.decoder != null && Object.hasOwnProperty.call(message, "decoder"))
                         writer.uint32(/* id 4, wireType 0 =*/32).uint32(message.decoder);
-                    if (message.headtrack != null && Object.hasOwnProperty.call(message, "headtrack"))
-                        writer.uint32(/* id 5, wireType 0 =*/40).uint32(message.headtrack);
                     if (message.flags != null && Object.hasOwnProperty.call(message, "flags"))
                         writer.uint32(/* id 6, wireType 0 =*/48).uint32(message.flags);
                     return writer;
@@ -11043,10 +10319,6 @@ export const eyepiece = $root.eyepiece = (() => {
                                 message.decoder = reader.uint32();
                                 break;
                             }
-                        case 5: {
-                                message.headtrack = reader.uint32();
-                                break;
-                            }
                         case 6: {
                                 message.flags = reader.uint32();
                                 break;
@@ -11107,9 +10379,6 @@ export const eyepiece = $root.eyepiece = (() => {
                     if (message.decoder != null && Object.hasOwnProperty.call(message, "decoder"))
                         if (!$util.isInteger(message.decoder))
                             return "decoder: integer expected";
-                    if (message.headtrack != null && Object.hasOwnProperty.call(message, "headtrack"))
-                        if (!$util.isInteger(message.headtrack))
-                            return "headtrack: integer expected";
                     if (message.flags != null && Object.hasOwnProperty.call(message, "flags"))
                         if (!$util.isInteger(message.flags))
                             return "flags: integer expected";
@@ -11142,8 +10411,6 @@ export const eyepiece = $root.eyepiece = (() => {
                         message.framebufferHeight = object.framebufferHeight >>> 0;
                     if (object.decoder != null)
                         message.decoder = object.decoder >>> 0;
-                    if (object.headtrack != null)
-                        message.headtrack = object.headtrack >>> 0;
                     if (object.flags != null)
                         message.flags = object.flags >>> 0;
                     return message;
@@ -11171,7 +10438,6 @@ export const eyepiece = $root.eyepiece = (() => {
                         object.framebufferWidth = 0;
                         object.framebufferHeight = 0;
                         object.decoder = 0;
-                        object.headtrack = 0;
                         object.flags = 0;
                     }
                     if (message.version != null && Object.hasOwnProperty.call(message, "version"))
@@ -11182,8 +10448,6 @@ export const eyepiece = $root.eyepiece = (() => {
                         object.framebufferHeight = message.framebufferHeight;
                     if (message.decoder != null && Object.hasOwnProperty.call(message, "decoder"))
                         object.decoder = message.decoder;
-                    if (message.headtrack != null && Object.hasOwnProperty.call(message, "headtrack"))
-                        object.headtrack = message.headtrack;
                     if (message.flags != null && Object.hasOwnProperty.call(message, "flags"))
                         object.flags = message.flags;
                     return object;

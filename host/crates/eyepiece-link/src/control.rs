@@ -779,7 +779,7 @@ impl std::fmt::Display for StreamOpenError {
         match self.code {
             pb::Code::NotFound => write!(
                 f,
-                "the bridge does not offer its stream ({}): PC Display 0.6.0 or newer streams over the link",
+                "the bridge does not offer its stream ({}): PC Display 0.10.0 or newer streams over the link",
                 self.message
             ),
             _ => write!(f, "opening the bridge's stream failed: {}", self.message),
@@ -1333,7 +1333,7 @@ mod tests {
             body: None,
         }));
         let e = opener.join().unwrap().err().unwrap();
-        assert!(e.contains("offers no stream") && e.contains("0.6.0"), "{e}");
+        assert!(e.contains("offers no stream") && e.contains("0.10.0"), "{e}");
     }
 
     #[test]

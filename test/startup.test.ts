@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { startStream, type StreamOptions } from "../web/stream.ts";
+import { EP_VERSION } from "../web/wire.ts";
 
 test("USB loss during Info or Configure releases each stream exactly once", async t => {
   let closed = 0, stopped = 0, encoderClosed = 0;
@@ -38,7 +39,9 @@ test("USB loss during Info or Configure releases each stream exactly once", asyn
     async recv() {
       if (announce) {
         announce = false;
-        return Buffer.from("0000000fda030c080410800f18b80820023024", "hex");
+        const info = Buffer.from("0000000fda030c080010800f18b80820023024", "hex");
+        info[8] = EP_VERSION;
+        return info;
       }
       if (configured) await configuring;
       throw new Error("unplugged");

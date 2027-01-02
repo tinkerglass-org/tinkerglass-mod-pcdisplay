@@ -16,7 +16,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::{self, SyncSender};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use eyepiece_link::proto::wire;
 mod preview;
@@ -37,7 +37,6 @@ mod request {
         Start(wire::Start),
         Stop(wire::Stop),
         Restart(wire::Restart),
-        Recenter(wire::Recenter),
         ForceIdr(wire::ForceIdr),
         SetPreview(wire::SetPreview),
         SetCommandLine(wire::SetCommandLine),
@@ -61,7 +60,6 @@ mod response {
         State(wire::State),
         Error(wire::Error),
         Log(wire::Log),
-        Pose(wire::Pose),
         Metrics(wire::Metrics),
         Preview(wire::Preview),
         KmsOutputs(wire::KmsOutputs),
@@ -83,7 +81,6 @@ fn decode_request(data: &[u8]) -> Result<Request, String> {
         Message::Start(value) => request::Command::Start(value),
         Message::Stop(value) => request::Command::Stop(value),
         Message::Restart(value) => request::Command::Restart(value),
-        Message::Recenter(value) => request::Command::Recenter(value),
         Message::ForceIdr(value) => request::Command::ForceIdr(value),
         Message::SetPreview(value) => request::Command::SetPreview(value),
         Message::SetCommandLine(value) => request::Command::SetCommandLine(value),
@@ -101,7 +98,6 @@ fn response_envelope(response: Response) -> Result<wire::Envelope, String> {
         response::Event::State(value) => Message::State(value),
         response::Event::Error(value) => Message::Error(value),
         response::Event::Log(value) => Message::Log(value),
-        response::Event::Pose(value) => Message::Pose(value),
         response::Event::Metrics(value) => Message::Metrics(value),
         response::Event::Preview(value) => Message::Preview(value),
         response::Event::KmsOutputs(value) => Message::KmsOutputs(value),
@@ -125,7 +121,6 @@ fn request_envelope(request: Request) -> wire::Envelope {
         request::Command::Start(value) => Message::Start(value),
         request::Command::Stop(value) => Message::Stop(value),
         request::Command::Restart(value) => Message::Restart(value),
-        request::Command::Recenter(value) => Message::Recenter(value),
         request::Command::ForceIdr(value) => Message::ForceIdr(value),
         request::Command::SetPreview(value) => Message::SetPreview(value),
         request::Command::SetCommandLine(value) => Message::SetCommandLine(value),
@@ -315,7 +310,6 @@ fn setting_visible(
     family: Option<encoder::Family>,
 ) -> bool {
     let source = args.source.as_str();
-    let video = !args.no_video;
 
     match name {
         "no_connect" => true,
@@ -325,9 +319,6 @@ fn setting_visible(
         "source" | "fps" | "cursor" | "sync" | "output" | "kms_device" | "kms_plane"
         | "kms_simulate" | "display" | "region" | "input" | "lavfi" | "restore_token"
         | "display_id" | "dxgi" | "dxgi_cursor" => {
-            if !video {
-                return false;
-            }
             if !matches!(name, "source" | "fps") && !source_supported(source) {
                 return false;
             }
@@ -350,9 +341,6 @@ fn setting_visible(
         | "key_similarity" | "key_blend" | "vaapi_device" | "gop" | "slices" | "vbv_frames"
         | "preset" | "tune" | "profile" | "intra_refresh" | "enc_opt" | "no_letterbox"
         | "cpu_scale" | "scale_mode" | "vf" => {
-            if !video {
-                return false;
-            }
             use encoder::Family;
             match name {
                 "vaapi_device" => {
@@ -717,7 +705,6 @@ fn metrics(s: &Snapshot) -> wire::Metrics {
         skipped: s.skipped,
         idr: s.idr,
         captured_fps: s.captured_fps,
-        pose_hz: s.pose_hz,
         rtt_ms: s.rtt_ms,
         report_interval_s: s.report_interval_s,
         sampled_at_ms: match SystemTime::now().duration_since(UNIX_EPOCH) {
@@ -754,9 +741,6 @@ fn spawn_session(
             let mut prepared =
                 cli::prepare(&args, &log)?.ok_or("cannot list outputs in RPC mode")?;
             prepared.cfg.stats_window = Some(1.0);
-            if let Some(link) = prepared.cfg.link.as_mut() {
-                link.print_pose = false;
-            }
             let _ = input.send(Input::Started(id));
             let out_stats = output.clone();
             let mut events = Events::new(
@@ -773,38 +757,9 @@ fn spawn_session(
                     }
                 }),
             );
-            let out_link = output.clone();
             let in_link = input.clone();
-            let ctl_link = ctl.clone();
             events.on_link = Some(Arc::new(move |link| {
                 let _ = in_link.send(Input::Link(id, link.is_some()));
-                if let Some(link) = link {
-                    let output = out_link.clone();
-                    let ctl = ctl_link.clone();
-                    thread::spawn(move || {
-                        let mut last = None;
-                        while link.alive() && !ctl.stop.load(Ordering::Relaxed) {
-                            let pose = *link.shared.last_pose.lock().unwrap();
-                            if let Some(p) = pose {
-                                if last != Some(p.t_dev_us) {
-                                    last = Some(p.t_dev_us);
-                                    let _ = output.try_send(Response {
-                                        id: String::new(),
-                                        event: Some(response::Event::Pose(wire::Pose {
-                                            yaw: p.yaw,
-                                            pitch: p.pitch,
-                                            roll: p.roll,
-                                            device_us: p.t_dev_us,
-                                            active: p.active != 0,
-                                            source: p.source.into(),
-                                        })),
-                                    });
-                                }
-                            }
-                            thread::sleep(Duration::from_millis(16));
-                        }
-                    });
-                }
             }));
             let (tap, preview_worker) = preview::spawn(
                 prepared.cfg.enc.codec,
@@ -1203,15 +1158,6 @@ fn run_worker(
                                 return Err(e);
                             }
                             if let Some(s) = &mut session {
-                                let old_tracking =
-                                    old.head_tracking || old.no_video || old.print_pose;
-                                let new_tracking = saved.args.head_tracking
-                                    || saved.args.no_video
-                                    || saved.args.print_pose;
-                                if old_tracking != new_tracking {
-                                    s.control.set_head_tracking(new_tracking);
-                                    s.args.head_tracking = new_tracking;
-                                }
                                 if phase == "running" {
                                     queue_capture_update(s, &saved.args, &input_tx);
                                     queue_gui_update(s, &saved.args, &input_tx);
@@ -1267,14 +1213,6 @@ fn run_worker(
                                 .unwrap()
                                 .control
                                 .stop
-                                .store(true, Ordering::Relaxed);
-                        }
-                        request::Command::Recenter(_) => {
-                            session
-                                .as_ref()
-                                .ok_or("session is not running")?
-                                .control
-                                .recenter
                                 .store(true, Ordering::Relaxed);
                         }
                         request::Command::ForceIdr(_) => {
@@ -1481,12 +1419,6 @@ mod tests {
         assert!(!setting_visible("profile", &args, &[], family));
         assert!(!setting_visible("vaapi_device", &args, &[], family));
 
-        args.no_video = true;
-        assert!(!setting_visible("source", &args, &[], family));
-        assert!(!setting_visible("encoder", &args, &[], family));
-        assert!(setting_visible("no_connect", &args, &[], family));
-
-        args.no_video = false;
         args.no_launch = true;
         assert!(!setting_visible("bridge_args", &args, &[], family));
         assert!(setting_visible("stop_bridge", &args, &[], family));
@@ -1547,7 +1479,6 @@ mod tests {
         let args = default_args(&schema).unwrap();
         validate_args(&args, &schema).unwrap();
         assert!(args.cursor);
-        assert!(args.head_tracking);
         assert_eq!(args.stats_interval, 0.1);
         let exposed_schema = serde_json::to_value(&schema).unwrap();
         assert_eq!(exposed_schema["version"], 1);
@@ -1564,7 +1495,7 @@ mod tests {
                 "unknown schema setting {}",
                 setting.name
             );
-            if !["cursor", "head_tracking", "stats_interval"].contains(&setting.name.as_str()) {
+            if !["cursor", "stats_interval"].contains(&setting.name.as_str()) {
                 assert_eq!(
                     expected[&setting.name], setting.default,
                     "wrong default for {}",
@@ -1639,7 +1570,7 @@ mod tests {
         assert_eq!(changed.fps, 60);
         assert_eq!(args.fps, 100);
         let invalid = Property {
-            name: "head_tracking".into(),
+            name: "cursor".into(),
             value: Some(Value {
                 kind: Some(value::Kind::Text("true".into())),
             }),
@@ -1655,7 +1586,6 @@ mod tests {
         let mut args = default_args(&schema).unwrap();
         args.bridge_args = "-O 'plane:1'".into();
         args.enc_opt = vec!["a=b c".into(), "x=y".into()];
-        args.opentrack.clear();
         let command = command_line(&args, &schema).unwrap();
         let parsed = parse_command_line(&command, &schema).unwrap();
         assert_eq!(
@@ -1749,13 +1679,11 @@ mod tests {
         let mut saved = load(&path, &schema).unwrap();
         saved.args.fps = 48;
         saved.args.cursor = false;
-        saved.args.head_tracking = false;
         saved.desired_running = true;
         save(&path, &saved).unwrap();
         let restored = load(&path, &schema).unwrap();
         assert_eq!(restored.args.fps, 48);
         assert!(!restored.args.cursor);
-        assert!(!restored.args.head_tracking);
         assert!(restored.desired_running);
         // an ADB-era file: its adb fields are ignored and its forward address dropped
         let mut old = serde_json::to_value(&saved).unwrap();

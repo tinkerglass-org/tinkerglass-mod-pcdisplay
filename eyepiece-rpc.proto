@@ -11,9 +11,10 @@ enum Codec {
 
 enum ControlOperation {
   CONTROL_UNSPECIFIED = 0;
-  CONTROL_RECENTER = 1;
   CONTROL_QUIT = 2;
-  CONTROL_HEADTRACK = 3;
+  // Removed in bridge protocol version 5 with head tracking: never reuse.
+  reserved 1, 3;
+  reserved "CONTROL_RECENTER", "CONTROL_HEADTRACK";
 }
 
 enum StreamLayout {
@@ -25,11 +26,6 @@ enum PaneFormat {
   PANE_FORMAT_UNSPECIFIED = 0;  // invalid; was NV12, never implemented
   PANE_BGRA = 1;
   PANE_OPAQUE_BGRA = 2;
-}
-
-enum PoseSource {
-  POSE_SOURCE_UNSPECIFIED = 0;
-  POSE_SOURCE_MCU = 3;
 }
 
 enum BridgeCapability {
@@ -59,7 +55,7 @@ enum BridgeCapability {
 // recipient are optional endpoint names; they do not authenticate endpoints
 // and current implementations do not route based on them.
 //
-// Bridge protocol version 4 is incompatible with earlier formats; update PC
+// Bridge protocol version 5 is incompatible with earlier formats; update PC
 // and bridge together. Message field numbers are permanent: never reuse a
 // removed field number. Receivers reject unknown-only envelopes; add new
 // message types only when peers can be upgraded together.
@@ -77,7 +73,6 @@ message Envelope {
     Start start = 12;
     Stop stop = 13;
     Restart restart = 14;
-    Recenter recenter = 15;
     ForceIdr force_idr = 16;
     SetPreview set_preview = 17;
     SetCommandLine set_command_line = 18;
@@ -86,7 +81,6 @@ message Envelope {
     State state = 30;
     Error error = 31;
     Log log = 32;
-    Pose pose = 33;
     Metrics metrics = 34;
     Preview preview = 35;
     bool acknowledged = 36;
@@ -108,8 +102,9 @@ message Envelope {
   }
   // Removed in bridge protocol version 4: stream, pane, reconfigure and
   // reconfigure_ack are replaced by configure and configure_ack.
-  reserved 53, 54, 55, 61;
-  reserved "stream", "pane", "reconfigure", "reconfigure_ack";
+  // Removed in version 5 with head tracking: recenter and pose.
+  reserved 15, 33, 53, 54, 55, 61;
+  reserved "stream", "pane", "reconfigure", "reconfigure_ack", "recenter", "pose";
 }
 
 // RPC properties retain their declared type across transport. StringList is
@@ -152,9 +147,7 @@ message Stop {}
 
 message Restart {}
 
-// Recenter the active head tracker; ForceIdr requests a video keyframe.
-message Recenter {}
-
+// Request a video keyframe.
 message ForceIdr {}
 
 // Subscribe or unsubscribe from encoded video previews.
@@ -199,19 +192,7 @@ message Log {
   string line = 1;
 }
 
-// Head orientation in degrees: positive yaw is right, pitch up, roll right ear
-// down. device_us is the goggles' monotonic sample time, not a wall clock.
-// active and source describe the originating tracker (3 = goggles MCU).
-message Pose {
-  float yaw = 1;
-  float pitch = 2;
-  float roll = 3;
-  uint64 device_us = 4;
-  bool active = 5;
-  uint32 source = 6;
-}
-
-// PC -> RPC client statistics. Rate fields use frames/s, poses/s or Mbit/s.
+// PC -> RPC client statistics. Rate fields use frames/s or Mbit/s.
 // *_p50_ms and *_p95_ms are median and 95th-percentile durations in ms:
 // lat capture-to-display; cap_send capture-to-send; cap_enc capture-to-encoder;
 // enc encoder; dec decoder; cvt conversion; recv capture-to-goggles receive.
@@ -241,7 +222,8 @@ message Metrics {
   uint32 skipped = 21;  // PC frames skipped within the interval.
   uint32 idr = 22;      // Keyframes forced within the interval.
   double captured_fps = 23;
-  double pose_hz = 24;
+  reserved 24;
+  reserved "pose_hz";
   double rtt_ms = 25;
   double report_interval_s = 26;  // Reporting interval, seconds.
   double sampled_at_ms = 27;      // PC wall-clock Unix time, milliseconds.
@@ -282,10 +264,11 @@ message Ping {
   uint64 pc_us = 1;
 }
 
-// PC -> bridge. operation: 1 recenter, 2 quit, 3 set head tracking enabled.
+// PC -> bridge. operation: 2 quit.
 message Control {
   uint32 operation = 1;
-  bool enabled = 2;
+  reserved 2;
+  reserved "enabled";
 }
 
 // PC -> bridge. Position and size are panel pixels. Format 1 packs color and
@@ -327,8 +310,8 @@ message Configure {
 // GUI plane, drawn above the video and the pane), alpha 0..255. A connection
 // starts at 0: the UI is hidden and gets no buttons. Above 0 the UI is shown
 // at that opacity and gets the buttons, except the ones the bridge uses itself
-// while no menu of the UI is open (OK recenters head tracking; Back ends a
-// bridge started from the goggles' menu). Envelope.id is required and echoed
+// while no menu of the UI is open (Back ends a bridge started from the goggles'
+// menu). Envelope.id is required and echoed
 // in GuiAlphaAck.
 message GuiAlpha {
   reserved 1;
@@ -362,7 +345,7 @@ message Frame {
 }
 
 // Bridge -> PC upon connection. framebuffer dimensions are pixels; decoder
-// is 0 none, 1 software, 2 hardware. headtrack bit 0 means MCU pose received.
+// is 0 none, 1 software, 2 hardware.
 // flags (BridgeCapability): bit 0 stereo, 2 packed-alpha pane, 3 opaque pane,
 // 5 live reconfiguration of a GFX1 pane, 6 GUI alpha control, 8 pane alpha.
 // Clients must check capabilities before using these features.
@@ -371,7 +354,8 @@ message Info {
   uint32 framebuffer_width = 2;
   uint32 framebuffer_height = 3;
   uint32 decoder = 4;
-  uint32 headtrack = 5;
+  reserved 5;
+  reserved "headtrack";
   uint32 flags = 6;
 }
 

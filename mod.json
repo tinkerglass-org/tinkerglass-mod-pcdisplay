@@ -4,9 +4,9 @@
   "sdk": "^1.7.0",
   "id": "pcdisplay",
   "name": "PC Display",
-  "version": "0.9.1",
-  "summary": "Use the goggles as a PC monitor over USB, with head tracking.",
-  "description": "Shows an H.264/HEVC stream from the PC on the goggles' video plane with hardware decoding, and sends the head orientation back. Start it from the PC Display row in Select Aircraft, or from More → tinkerglass → Mods → PC Display with OK on the page's first row, then connect from the tinkerglass app.",
+  "version": "0.10.0",
+  "summary": "Use the goggles as a PC monitor over USB.",
+  "description": "Shows an H.264/HEVC stream from the PC on the goggles' video plane with hardware decoding. Start it from the PC Display row in Select Aircraft, or from More → tinkerglass → Mods → PC Display with OK on the page's first row, then connect from the tinkerglass app.",
   "images": [
     "docs/screenshots/waiting.png",
     "docs/screenshots/settings.png"
@@ -32,8 +32,7 @@
     "zv300": "1.0.1500"
   },
   "requires": {
-    "core.display": "^1.0.0",
-    "core.hub": "^1.0.0"
+    "core.display": "^1.0.0"
   },
   "maturity": "stable",
   "default": true,
@@ -41,8 +40,7 @@
     "adds a PC Display row to the stock Select Aircraft menu",
     "video plane",
     "hides the UI while streaming",
-    "grabs the buttons",
-    "head tracking"
+    "grabs the buttons"
   ],
   "build": {
     "preload": {
@@ -69,7 +67,6 @@
           "bridge/hwdec.c",
           "bridge/dispout.c",
           "bridge/yuv2bgra.c",
-          "bridge/headtrack.c",
           "bridge/gen/eyepiece-rpc.pb.c"
         ],
         "include": [

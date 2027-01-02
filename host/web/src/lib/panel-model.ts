@@ -132,7 +132,6 @@ export const settingGroups = [
     "Encoder",
     ["encoder", "vaapi_device", "gop", "slices", "vbv_frames", "preset", "tune", "profile", "intra_refresh", "enc_opt"],
   ],
-  ["Head Tracking", ["head_tracking", "no_video", "opentrack", "print_pose"]],
   ["Diagnostics", ["preview", "dump", "frames", "duration", "stats_interval", "ffmpeg_log"]],
 ] as const;
 export const metricRows = [
@@ -159,7 +158,6 @@ export const metricRows = [
   ["skipped_per_s", "Skipped /s", ""],
   ["idr_per_s", "IDR /s", ""],
   ["q_max", "Queue Maximum", ""],
-  ["pose_hz", "Pose Rate", "Hz"],
 ] as const;
 export const latencyRows = [
   ["Capture → Encoder Input", "cap_enc_p50_ms", "cap_enc_p95_ms"],
@@ -180,7 +178,6 @@ export const throughputRows = [
   ["Dropped (Goggles)", "dropped", ""],
   ["Queue Maximum", "q_max", ""],
   ["Round-Trip", "rtt_ms", "ms"],
-  ["Pose Rate", "pose_hz", "Hz"],
 ] as const;
 export const latencySeries = [
   { key: "enc_p50_ms", label: "Encode P50", color: "#9696a0" },
@@ -245,14 +242,10 @@ export function encoderLabel(encoder: string): string {
 
 export function titleCase(label: string): string {
   return label.replace(/\b[a-zA-Z][a-zA-Z0-9]*\b/g, (word, index: number) => {
-    if (word === "opentrack" || word === "macOS" || word === "ffplay") return word;
+    if (word === "macOS" || word === "ffplay") return word;
     if (index > 0 && ["and", "in", "of", "on", "per", "to"].includes(word)) return word;
     return word[0].toUpperCase() + word.slice(1);
   });
-}
-
-export function trackingEnabled(current: Record<string, unknown>): boolean {
-  return Boolean(current.head_tracking || current.no_video || current.print_pose);
 }
 
 export function describeSettings(current: Record<string, unknown>, schema?: Schema): string {
@@ -330,7 +323,7 @@ export function findSetting(schema: Schema | undefined, name: string): Setting |
   return schema?.settings.find((setting) => setting.name === name);
 }
 
-const HIGHER_IS_BETTER = new Set(["sent_fps", "shown_fps", "captured_fps", "pose_hz", "mbps"]);
+const HIGHER_IS_BETTER = new Set(["sent_fps", "shown_fps", "captured_fps", "mbps"]);
 
 /** Id of the pin with the best value for `metric`, or undefined when fewer than two pins report it. */
 export function bestPinId(metric: string, pins: readonly Pin[]): number | undefined {

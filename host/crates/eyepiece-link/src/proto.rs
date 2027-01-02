@@ -6,7 +6,7 @@ pub mod wire {
 use prost::Message;
 use std::io;
 
-pub const EP_VERSION: u32 = 4;
+pub const EP_VERSION: u32 = 5;
 pub const EP_MAX_PAYLOAD: u32 = 4 << 20;
 
 pub fn encode_frame(envelope: &wire::Envelope, max_len: usize) -> io::Result<Vec<u8>> {
@@ -40,10 +40,7 @@ pub fn bridge_frame(message: wire::envelope::Message) -> io::Result<Vec<u8>> {
 
 pub const EP_CODEC_H264: u8 = 0;
 pub const EP_CODEC_HEVC: u8 = 1;
-pub const EP_OP_RECENTER: u8 = 1;
 pub const EP_OP_QUIT: u8 = 2;
-/// Start/stop the goggles' MCU attitude stream (EP_POSE).
-pub const EP_OP_HEADTRACK: u8 = 3;
 
 /// ep_stream_t.layout: mono, or both eyes side by side (2560x720, the goggles' 3D mode).
 pub const EP_LAYOUT_MONO: u8 = 0;
@@ -144,25 +141,6 @@ impl StreamConfig {
 }
 
 #[derive(Clone, Copy, Debug, Default)]
-pub struct Pose {
-    pub t_dev_us: u64,
-    pub yaw: f32,
-    pub pitch: f32,
-    pub roll: f32,
-    pub active: u8,
-    pub source: u8,
-}
-impl TryFrom<wire::Pose> for Pose {
-    type Error = &'static str;
-    fn try_from(p: wire::Pose) -> Result<Self, Self::Error> {
-        Ok(Self {
-            t_dev_us: p.device_us, yaw: p.yaw, pitch: p.pitch, roll: p.roll,
-            active: p.active.into(), source: p.source.try_into().map_err(|_| "invalid pose source")?,
-        })
-    }
-}
-
-#[derive(Clone, Copy, Debug, Default)]
 pub struct FrameReport {
     pub pts_us: u64,
     pub t_recv_us: u64,
@@ -185,7 +163,6 @@ pub struct Info {
     pub fb_w: u16,
     pub fb_h: u16,
     pub decoder: u8,
-    pub headtrack: u8,
     /// EP_INFO_* capabilities
     pub flags: u32,
 }
@@ -206,7 +183,6 @@ impl TryFrom<wire::Info> for Info {
             fb_w: p.framebuffer_width.try_into().map_err(|_| "invalid framebuffer width")?,
             fb_h: p.framebuffer_height.try_into().map_err(|_| "invalid framebuffer height")?,
             decoder: p.decoder.try_into().map_err(|_| "invalid decoder")?,
-            headtrack: p.headtrack.try_into().map_err(|_| "invalid headtrack flags")?,
             flags: p.flags,
         })
     }

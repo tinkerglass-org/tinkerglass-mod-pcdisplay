@@ -22,7 +22,7 @@ use std::time::Duration;
     version,
     about = "Stream the PC screen to DJI Goggles 3 over USB (tinkerglass's PC Display)",
     max_term_width = 100,
-    after_help = "Keys (stdin, each + Enter): r recenter, i keyframe, q quit.\n\n\
+    after_help = "Keys (stdin, each + Enter): i keyframe, q quit.\n\n\
 `pcdisplay --rpc` (alone) serves the protocol of the tinkerglass panel on stdin and stdout instead.\n\n\
 Examples:\n  \
 pcdisplay               # stream with the defaults\n  \
@@ -193,20 +193,8 @@ pub struct Args {
     /// extra filters appended to the conversion chain (advanced)
     #[arg(long)]
     pub vf: Option<String>,
-    /// head tracking only (implies --head-tracking)
-    #[arg(long)]
-    pub no_video: bool,
-    /// turn on the goggles' head tracking (100 Hz pose → opentrack); off by default, the
-    /// IMU stream only runs while a PC asks for it. Implied by --no-video and --print-pose
-    #[arg(long)]
-    pub head_tracking: bool,
 
     // ---- outputs / diagnostics ----
-    /// send pose to opentrack 'UDP over network' input ('' = off)
-    #[arg(long, default_value = "127.0.0.1:4242")]
-    pub opentrack: String,
-    #[arg(long)]
-    pub print_pose: bool,
     /// show the exact encoded stream in an ffplay window at X,Y
     #[arg(long, num_args = 0..=1, default_missing_value = "0,160", value_name = "X,Y")]
     pub preview: Option<String>,
@@ -339,10 +327,10 @@ pub fn pane_config(a: &Args) -> Result<Option<PaneConfig>, String> {
         if source_alpha { PackedAlpha::Source } else { PackedAlpha::Opaque }
     };
     let transparent = source_alpha || a.color_key.is_some();
-    if a.pane.is_none() && !transparent && (a.no_video || a.no_connect) {
+    if a.pane.is_none() && !transparent && a.no_connect {
         return Ok(None);
     }
-    if a.stereo || a.no_video || (transparent && a.vf.is_some()) {
+    if a.stereo || (transparent && a.vf.is_some()) {
         return Err("GFX1 output requires mono video; transparency does not support --vf".into());
     }
     let format = if transparent { PaneFormat::Bgra } else { PaneFormat::OpaqueBgra };
@@ -546,7 +534,7 @@ fn limit_privileges(a: &Args) -> Result<(), String> {
     if !has_caps {
         return Ok(());
     }
-    let kms = a.source == "kms" && !a.kms_simulate && !a.no_video;
+    let kms = a.source == "kms" && !a.kms_simulate;
     if kms || a.list {
         if a.vf.is_some() {
             return Err(
@@ -673,9 +661,6 @@ pub fn prepare(a: &Args, log: &LogFn) -> Result<Option<Prepared>, String> {
         addr,
         transport,
         connect_timeout: Duration::from_secs(15),
-        opentrack: (!a.opentrack.is_empty()).then(|| a.opentrack.clone()),
-        print_pose: a.print_pose,
-        head_tracking: a.head_tracking || a.no_video || a.print_pose,
     });
     let preview = match &a.preview {
         Some(p) => Some(parse_preview_position(p)?),
@@ -690,7 +675,6 @@ pub fn prepare(a: &Args, log: &LogFn) -> Result<Option<Prepared>, String> {
         gpu_scale_cpu_input: !a.cpu_scale,
         vf: a.vf.clone(),
         scale_mode: a.scale_mode.clone(),
-        video: !a.no_video,
         link,
         reconnect: a.reconnect,
         // a bridge this session launched (-1) exits with it anyway (its stream ends); Quit says so first,
@@ -711,8 +695,7 @@ pub fn prepare(a: &Args, log: &LogFn) -> Result<Option<Prepared>, String> {
     Ok(Some(Prepared { cfg }))
 }
 
-/// Run the session (blocks until it ends). The bridge started for it exits with it, and
-/// tinkerglass' hub stops the head-tracking stream when the bridge leaves.
+/// Run the session (blocks until it ends). The bridge started for it exits with it.
 pub fn run_prepared(p: Prepared, ctl: Arc<Control>, ev: Events) -> Result<(), String> {
     session::run(p.cfg, ctl, ev)
 }
@@ -726,20 +709,19 @@ fn real_main(a: Args, log: LogFn) -> Result<(), String> {
     {
         let ctl = ctl.clone();
         let log = log.clone();
-        // stdin: r = recenter, i = IDR, q = quit (only when interactive)
+        // stdin: i = IDR, q = quit (only when interactive)
         if std::io::IsTerminal::is_terminal(&std::io::stdin()) {
             std::thread::spawn(move || {
                 for line in std::io::stdin().lock().lines() {
                     let Ok(l) = line else { break };
                     match l.trim() {
-                        "r" => ctl.recenter.store(true, Ordering::Relaxed),
                         "i" => ctl.idr.store(true, Ordering::Relaxed),
                         "q" => {
                             ctl.stop.store(true, Ordering::Relaxed);
                             break;
                         }
                         "" => {}
-                        x => log(format!("unknown key {x:?} (r/i/q)")),
+                        x => log(format!("unknown key {x:?} (i/q)")),
                     }
                 }
             });
@@ -832,10 +814,10 @@ mod tests {
     fn usb_is_the_only_normal_connection_and_launches_the_bridge() {
         let (_, t) = pick_connection(&Args::default()).unwrap();
         assert!(matches!(t, LinkTransport::Usb { serial: None, launch: Some(ref a) } if a == &["-1"]));
-        let args = Args::try_parse_from(["pcdisplay", "--serial", "S", "--bridge-args=-H -F 4"]).unwrap();
+        let args = Args::try_parse_from(["pcdisplay", "--serial", "S", "--bridge-args=-F 4"]).unwrap();
         let (_, t) = pick_connection(&args).unwrap();
         assert!(matches!(t, LinkTransport::Usb { serial: Some(ref s), launch: Some(ref a) }
-            if s == "S" && a == &["-1", "-H", "-F", "4"]));
+            if s == "S" && a == &["-1", "-F", "4"]));
         // --no-launch (and the old name) uses the running bridge
         for flag in ["--no-launch", "--no-deploy"] {
             let (_, t) = pick_connection(&Args::try_parse_from(["pcdisplay", flag]).unwrap()).unwrap();

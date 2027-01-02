@@ -72,8 +72,7 @@ fn capture_link_video(access_unit: &[u8]) -> Vec<u8> {
     });
     let options = LinkOptions {
         addr: addr.to_string(), transport: LinkTransport::Tcp,
-        connect_timeout: Duration::from_secs(2), opentrack: None,
-        print_pose: false, head_tracking: false,
+        connect_timeout: Duration::from_secs(2),
     };
     let link = Link::connect(&options, Arc::new(|_| {})).unwrap();
     let until = std::time::Instant::now() + Duration::from_secs(2);
@@ -95,9 +94,6 @@ fn nanopb_and_prost_interoperate() {
     let Event::Info(info) = receive(&mut stdout) else { panic!("expected info"); };
     assert_eq!((info.version, info.framebuffer_width, info.framebuffer_height, info.decoder, info.flags),
                (proto::EP_VERSION, 1920, 1080, 2, proto::EP_INFO_RECONFIG | proto::EP_INFO_PANE_ALPHA));
-    let Event::Pose(pose) = receive(&mut stdout) else { panic!("expected pose"); };
-    assert_eq!((pose.device_us, pose.yaw, pose.pitch, pose.roll, pose.active, pose.source),
-               (123456, 1.25, -2.5, 3.75, true, 3));
     let Event::Log(log) = receive(&mut stdout) else { panic!("expected log"); };
     assert_eq!(log.line, "bridge test");
 
@@ -197,9 +193,9 @@ fn nanopb_and_prost_interoperate() {
     send(&mut stdin, Event::Ping(wire::Ping { pc_us: 12345 }));
     let Event::Pong(pong) = receive(&mut stdout) else { panic!("expected pong"); };
     assert_eq!((pong.pc_us, pong.device_us), (12345, 987654));
-    send(&mut stdin, Event::Control(wire::Control { operation: 3, enabled: true }));
+    send(&mut stdin, Event::Control(wire::Control { operation: 2 }));
     let Event::Frame(control) = receive(&mut stdout) else { panic!("expected frame"); };
-    assert_eq!((control.pts_us, control.received_us), (3, 1));
+    assert_eq!((control.pts_us, control.received_us), (2, 0));
     let mut packet = proto::bridge_frame(Event::Ping(wire::Ping { pc_us: 42 })).unwrap();
     packet.extend_from_slice(&[0x98, 0x06, 0x01]); // Unknown packet field 99.
     let length = (packet.len() as u32 - 4).to_be_bytes();
@@ -238,7 +234,6 @@ fn malformed_protobuf_is_rejected_by_bridge() {
     }
     for bytes in cases {
         let (mut child, mut stdin, mut stdout) = start();
-        receive(&mut stdout);
         receive(&mut stdout);
         receive(&mut stdout);
         stdin.write_all(&bytes).unwrap();

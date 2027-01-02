@@ -6,7 +6,7 @@ export const MODE_KEY = "stream-mode";
 
 const isMode = (value: string | null): value is Mode => value === "program" || value === "browser";
 
-/** The saved choice, else the program where there is one (lower latency, any GPU, opentrack). */
+/** The saved choice, else the program where there is one (lower latency, any GPU). */
 export function resolveMode(saved: string | null, hasProgram: boolean): Mode {
   if (!hasProgram) return "browser";
   return isMode(saved) ? saved : "program";

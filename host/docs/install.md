@@ -29,7 +29,7 @@ Download from the GitHub releases page:
   ad-hoc signed, **not Developer ID signed or notarized**, so Gatekeeper can
   block it until the user explicitly approves it in System Settings.
 
-You also need the goggles running tinkerglass with control protocol 2 and its PC Display mod 0.6.0 or newer
+You also need the goggles running tinkerglass with control protocol 2 and its PC Display mod 0.10.0 or newer
 (pcdisplay 0.5.0; see [transports](transports.md)). pcdisplay starts the bridge installed with the mod by
 itself; it does not push a bridge to the goggles and does not use `adb`.
 On Windows the goggles' link interfaces bind WinUSB by themselves, so there is no driver to install.

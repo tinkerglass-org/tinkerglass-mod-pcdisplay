@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/* Run each case against a fresh bridge started with -N -H -1. */
+/* Run each case against a fresh bridge started with -N -1. */
 #include "wire_test_helpers.h"
 #include <stdio.h>
 #include <stdlib.h>

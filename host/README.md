@@ -1,15 +1,14 @@
 # PC Display for the PC
 
-The PC side of tinkerglass's **PC Display** mod: use the DJI Goggles 3 as a USB display for your PC, with head tracking back.
+The PC side of tinkerglass's **PC Display** mod: use the DJI Goggles 3 as a USB display for your PC.
 `pcdisplay` captures the PC screen, encodes it with low latency (NVENC, VAAPI, AMF, QSV, macOS
 VideoToolbox or x264 through the FFmpeg libraries) and sends it over USB to the PC Display bridge (`pcdisplay_bridge`) on
-the goggles. The goggles' head attitude comes back at 100 Hz and is forwarded to
-[opentrack](https://github.com/opentrack/opentrack), so games with head-tracking support can use it.
+the goggles. Head tracking moved to the OpenTrack mod (`tinkerglass-mod-opentrack`).
 
 ```
  screen capture ─► convert (GPU) ─► encode ─► pcdisplay ══ USB ══► pcdisplay_bridge ─► hardware decode ─► goggles display
                                                   ▲                          │
-                                       opentrack ◄┴── head pose, frame stats ◄┘
+                                                  └───── frame stats ◄───────┘
 ```
 
 The goggles side is the **PC Display** mod of [tinkerglass](https://github.com/tinkerglass-org/tinkerglass), the
@@ -24,17 +23,16 @@ panel's RPC.
   refresh; about 13–14 ms capture-to-shown with KMS and NVENC.
 - Full-panel video or a movable picture-in-picture pane, with colour-key or source-alpha transparency and live
   GUI and pane opacity.
-- Head tracking into games through opentrack (Windows, and Linux through Wine/Proton).
 - USB through tinkerglass's control link: a stream to the bridge on one of the goggles' link interfaces
   (WinUSB on Windows, no driver step, no `adb`).
-- Live settings, statistics, head-pose view and stream preview in the PC Display panel of the tinkerglass app,
+- Live settings, statistics and stream preview in the PC Display panel of the tinkerglass app,
   which runs `pcdisplay --rpc` (the [RPC protocol](docs/protocol/rpc.md) over stdin and stdout; no port is opened).
 - Many settings change live without restarting the stream, and a stream that was running resumes when the
   panel starts pcdisplay again; `--reconnect` rides out a link drop.
 
 ## Requirements
 
-pcdisplay 0.5.0 needs tinkerglass with control protocol 2 (the release after 0.4.0) and its PC Display mod 0.6.0
+pcdisplay 0.5.0 needs tinkerglass with control protocol 2 (the release after 0.4.0) and its PC Display mod 0.10.0
 or newer on the goggles, in tinkerglass's USB mode. Older goggles get "update tinkerglass on the goggles". Later
 tinkerglass releases on control protocol 2 keep working; only a newer control protocol needs a newer pcdisplay
 ("update pcdisplay"). See [transports](docs/transports.md).
@@ -47,7 +45,6 @@ tinkerglass releases on control protocol 2 keep working; only a newer control pr
 
 ```sh
 pcdisplay                       # capture the first screen, best encoder
-pcdisplay --head-tracking       # stream and head tracking to opentrack
 ```
 
 `pcdisplay` starts the bridge on the goggles by itself. Everything is experimental: **never use it while flying.**
@@ -66,9 +63,9 @@ See the [documentation index](docs/README.md). Main entry points:
 | | |
 |---|---|
 | [Installation](docs/install.md) | [Command-line usage](docs/usage.md) |
-| [Picture in picture and transparency](docs/pip-and-transparency.md) | [Head tracking into games](docs/head-tracking.md) |
-| [Controls (panel)](docs/web-ui.md) | [Architecture](docs/architecture.md) |
-| [Bridge protocol](docs/protocol/bridge.md) | [Goggles mod and bridge](docs/goggles/bridge.md) |
+| [Picture in picture and transparency](docs/pip-and-transparency.md) | [Controls (panel)](docs/web-ui.md) |
+| [Architecture](docs/architecture.md) | [Bridge protocol](docs/protocol/bridge.md) |
+| [Goggles mod and bridge](docs/goggles/bridge.md) | |
 
 ## Status
 

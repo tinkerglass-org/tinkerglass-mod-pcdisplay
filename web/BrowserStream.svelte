@@ -1,11 +1,10 @@
 <script lang="ts">
   // Stream this computer's screen to the goggles from the page: the app captures it, WebCodecs encodes it (H.264/H.265),
-  // and the bridge gets it over a link stream started through the control link. Optional head tracking.
+  // and the bridge gets it over a link stream started through the control link.
   import { onDestroy, onMount } from "svelte";
   import type { PanelClient } from "#tg/panel";
   import { describe, refusal, type AccelPref, type CodecPref, type Selection } from "./encoder.ts";
   import type { Phase } from "./mode.ts";
-  import { PoseView } from "./posegfx.ts";
   import { FPS, loadChoices, MBPS, saveChoices } from "./preferences.ts";
   import { H, W, measureRefresh, probeEncoders, startStream, type ActualEncoder, type StreamHandle, type StreamStats } from "./stream.ts";
 
@@ -22,16 +21,12 @@
   let restored = $state(false);
   onMount(async () => { ({ fps, mbps, codec, accel } = await loadChoices(client, { fps, mbps, codec, accel })); restored = true; });
   const remember = () => saveChoices(client, { fps, mbps, codec, accel });
-  let head = $state(false);
   let stats = $state<StreamStats | null>(null);
   let running = $state<ActualEncoder | null>(null);
   let note = $state("");
-  let canvas: HTMLCanvasElement | undefined = $state();
-  let pose: PoseView | null = null;
   const lifetime = new AbortController();
 
   $effect(() => onphase(handle ? "streaming" : starting ? "starting" : "idle"));
-  $effect(() => { if (canvas && !pose) pose = new PoseView(canvas); });
   // phones (Chrome on Android) can't share their screen with a page
   const capture = typeof navigator !== "undefined" && !!navigator.mediaDevices?.getDisplayMedia;
   const webcodecs = typeof window !== "undefined" && "VideoEncoder" in window;
@@ -60,12 +55,11 @@
     try {
       const shared = await client.capture.start({ fps, width: W, height: H });
       handle = await startStream({
-        client, capture: shared, signal: lifetime.signal, fps, bitrate: mbps * 1e6, codec, accel, headTracking: head,
+        client, capture: shared, signal: lifetime.signal, fps, bitrate: mbps * 1e6, codec, accel,
         onEncoder: (e) => (running = e),
         onStatus: (s) => (stats = s),
-        onPose: (p) => pose?.set(p.yaw, p.pitch, p.roll),
         onLog: (l) => console.info(`pcdisplay: ${l}`),
-        onStop: (r) => { note = `stopped: ${r}`; handle = null; stats = null; running = null; pose?.reset(); },
+        onStop: (r) => { note = `stopped: ${r}`; handle = null; stats = null; running = null; },
       });
     } catch (e) {
       note = e instanceof Error ? e.message : String(e);
@@ -119,10 +113,6 @@
             </select>
           </label>
         </div>
-        <label class="switch small">
-          <input type="checkbox" role="switch" id="pc-head" bind:checked={head} disabled={starting} />
-          <span>Head tracking</span>
-        </label>
       </section>
 
       {#if probe === undefined}
@@ -153,11 +143,6 @@
     <section class="card flat" aria-label="Running stream">
       <div class="row">
         <button class="danger" onclick={stop}>Stop</button>
-        <label class="switch small">
-          <input type="checkbox" role="switch" id="pc-head-live" bind:checked={head} onchange={() => handle?.setHeadTracking(head)} />
-          <span>Head tracking</span>
-        </label>
-        {#if head}<button class="ghost" onclick={() => handle?.recenter()}>Recenter</button>{/if}
       </div>
       {#if running}
         <p class="small"><span class="muted">Encoder</span> <span class="mono">{running.summary}</span><br />
@@ -180,7 +165,6 @@
       {/if}
     </section>
   {/if}
-  <canvas bind:this={canvas} width="160" height="120" class:hidden={!head || !handle} aria-label="Head pose"></canvas>
   {#if note}<div class="small muted" role="status">{note}</div>{/if}
 </div>
 
@@ -189,9 +173,6 @@
   .field { display: grid; gap: 5px; font-weight: 560; align-content: start; min-width: 0; }
   select { width: 100%; min-width: 0; }
   h3 { font-size: 15px; }
-  .hidden { display: none; }
-  /* PoseView sizes the bitmap from the shown size: without a fixed one it grows at every redraw above 100 % scaling */
-  canvas { width: 160px; height: 120px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); justify-self: start; }
   .stats { display: grid; gap: 10px; margin: 0; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
   .stats > div { display: grid; gap: 2px; align-content: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); }
   dt { font-size: 12px; font-weight: 650; color: var(--muted); }

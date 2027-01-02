@@ -19,7 +19,7 @@ const hex = (b: Uint8Array) => Buffer.from(b).toString("hex");
 test("records: 4-byte big-endian length, then the Envelope (field numbers of eyepiece-rpc.proto)", () => {
   assert.equal(hex(encode.configure("7", CODEC.HEVC)), "000000080a01378a04020801");
   assert.equal(hex(encode.ping(300)), "000000069a030308ac02");
-  assert.equal(hex(encode.control(CONTROL.HEADTRACK, true)), "00000007a2030408031001");
+  assert.equal(hex(encode.control(CONTROL.QUIT)), "00000005a203020802");
 });
 
 test("video carries the access unit as a length-delimited field", () => {
@@ -28,14 +28,12 @@ test("video carries the access unit as a length-delimited field", () => {
 
 test("incoming messages decode", () => {
   const dec = (h: string) => decode(Buffer.from(h, "hex"));
-  const info = dec("da030c080410800f18b80820023024") as Extract<Incoming, { type: "info" }>;
+  const info = dec("da030c080510800f18b80820023024") as Extract<Incoming, { type: "info" }>;
   assert.equal(info.type, "info");
-  assert.deepEqual(info.info, { version: 4, width: 1920, height: 1080, decoder: 2, headtrack: 0, flags: 36 });
+  assert.deepEqual(info.info, { version: 5, width: 1920, height: 1080, decoder: 2, flags: 36 });
   assert.equal(info.info.flags & CAP.PANE_BGRA, 4);
   const ack = dec("0a01319204021003") as Extract<Incoming, { type: "configure_ack" }>;
   assert.deepEqual([ack.type, ack.id, ack.status], ["configure_ack", "1", CONFIGURE.UNSUPPORTED]);
-  const pose = dec("8a020b0d0000c03f206328013003") as Extract<Incoming, { type: "pose" }>;     // floats are wire type 5
-  assert.deepEqual(pose.pose, { yaw: 1.5, pitch: 0, roll: 0, deviceUs: 99, active: true, source: 3 });
   assert.equal(dec("").type, "unknown");
 });
 
@@ -65,8 +63,8 @@ test("the bridge answers the panel's codec: Info, Configure acknowledged, Video 
   const port = await freePort();
   const run = join(TMP, "pcdisplay");
   mkdirSync(run);
-  // -N: null decoder (every access unit is "shown"), -H: no head tracking, -1: one client
-  bridge = spawn(join(TMP, "pcdisplay_bridge_host"), ["-N", "-H", "-1", "-p", String(port), "-l", "-"],
+  // -N: null decoder (every access unit is "shown"), -1: one client
+  bridge = spawn(join(TMP, "pcdisplay_bridge_host"), ["-N", "-1", "-p", String(port), "-l", "-"],
     { env: { ...process.env, TG_RUN_ROOT: TMP, TG_RUN_DIR: run }, stdio: "ignore" });
   let sock: Socket | null = null;
   for (let i = 0; i < 100 && !sock; i++) {

@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=PC Display
-Comment=Stream the PC screen to DJI Goggles 3 over USB, head tracking back
+Comment=Stream the PC screen to DJI Goggles 3 over USB
 Exec=pcdisplay --source pipewire --cursor
 Icon=pcdisplay
 Categories=AudioVideo;Video;Utility;

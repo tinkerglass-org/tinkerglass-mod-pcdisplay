@@ -5,7 +5,7 @@
 #include <stdint.h>
 #include "eyepiece-rpc.pb.h"
 
-#define EP_VERSION     4        /* bridge protocol version (Info.version) */
+#define EP_VERSION     5        /* bridge protocol version (Info.version) */
 #define EP_MAX_PAYLOAD (4u << 20)   /* largest encoded Envelope */
 #define EP_SBS_EYE_W 1280
 #define EP_SBS_EYE_H 720
@@ -138,14 +138,5 @@ int  dispout_close_checked(dispout_t *o);
 void dispout_stereo_off(void);
 void dispout_reset_stale_3d(void);
 int  hwdec_hal_init(void);
-
-/* headtrack.c — head attitude from tinkerglass's hub (core.hub, IMU provider, 100 Hz). A client
- * thread subscribes while head tracking is enabled; no DJI bus code in the bridge.         */
-typedef void (*pose_cb_t)(float yaw, float pitch, float roll);   /* degrees */
-int  headtrack_start(pose_cb_t cb);       /* client thread; nothing subscribed yet */
-void headtrack_enable(int on);             /* subscribe / unsubscribe (idempotent) */
-void headtrack_stop(void);
-/* pcdisplay_bridge -Z: run the hub's MCU attitude stopper (recovery). */
-int  headtrack_stop_cli(void);
 
 #endif

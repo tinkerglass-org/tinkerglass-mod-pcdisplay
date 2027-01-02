@@ -1,7 +1,7 @@
 # RPC protocol (panel ↔ pcdisplay)
 
 The RPC protocol lets a client read and change `pcdisplay` settings, control the
-streaming session, and receive telemetry, head pose and an encoded preview. The PC Display
+streaming session, and receive telemetry and an encoded preview. The PC Display
 panel of the tinkerglass app is the main client; any program can use it through
 stdin/stdout.
 
@@ -30,7 +30,7 @@ bridge protocol. Differences:
 
 - The limit is **8 MiB** per envelope (the bridge limit is 4 MiB).
 - A request needs a nonempty UTF-8 `Envelope.id` of at most 256 bytes. The reply copies
-  it. Events that were not requested (log, pose, metrics, preview and state changes)
+  it. Events that were not requested (log, metrics, preview and state changes)
   omit the ID.
 - A request without an ID is carried out as well, but its reply has no ID either.
 - A malformed frame, a bad length or a non-RPC message ends the program without a reply.
@@ -48,7 +48,6 @@ Every command gets exactly one reply carrying the request ID: `State` on success
 | `Start` | 12 | Start the streaming session. Fails if one is running. | `State` |
 | `Stop` | 13 | Stop it. | `State` |
 | `Restart` | 14 | Stop and start again with the saved settings. | `State` |
-| `Recenter` | 15 | Recentre head tracking. Fails without a session. | `State` |
 | `ForceIdr` | 16 | Request a keyframe. Fails without a session. | `State` |
 | `SetPreview` | 17 | Subscribe to or leave the encoded preview. | `State` |
 | `ListKmsOutputs` | 19 | List KMS output names (Linux). | `KmsOutputs` |
@@ -61,7 +60,6 @@ Events pushed without a request:
 | `State` | 30 | after any change, to every client |
 | `Error` | 31 | for a failed asynchronous operation, e.g. a live update that was rejected |
 | `Log` | 32 | session log lines |
-| `Pose` | 33 | about 60 Hz while a session runs and tracking is on |
 | `Metrics` | 34 | every `stats_interval` seconds |
 | `Preview` | 35 | encoded video, only to subscribed clients |
 
@@ -124,7 +122,6 @@ While `running`, a settings change is applied live where possible and otherwise 
 
 | Change | Live? |
 |---|---|
-| Head tracking on or off | yes |
 | GUI opacity, pane opacity | yes, through the [bridge](bridge.md#opacity) |
 | Test or file source, its input or filter graph | yes |
 | Colour key, source alpha, key similarity and blend (packed transparency) | yes |
@@ -148,10 +145,9 @@ rates are frames per second, `mbps` is Mbit/s.
 | `cap_send_*`, `cap_enc_*`, `enc_*` | capture → send, capture → encoder input, encoder time |
 | `dec_*`, `cvt_*`, `recv_*` | goggles decode, conversion, capture → received |
 | `q_max`, `dropped`, `skipped`, `idr` | bridge queue depth, bridge drops, PC frames skipped, keyframes forced |
-| `pose_hz`, `rtt_ms`, `sampled_at_ms` | pose rate, round trip, PC wall-clock sample time |
+| `rtt_ms`, `sampled_at_ms` | round trip, PC wall-clock sample time |
 
-Percentiles and the RTT can be NaN when there were no observations. `Pose` has the same
-fields and units as in the [bridge protocol](bridge.md#pose). The panel treats missing
+Percentiles and the RTT can be NaN when there were no observations. The panel treats missing
 reports as gaps.
 
 ## Preview

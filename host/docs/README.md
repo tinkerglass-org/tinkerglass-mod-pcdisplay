@@ -1,6 +1,6 @@
 # PC Display documentation
 
-PC Display uses the DJI Goggles 3 as a USB display for a PC, with head tracking sent back. These pages
+PC Display uses the DJI Goggles 3 as a USB display for a PC. These pages
 cover the PC tool (`pcdisplay`) and the goggles side (tinkerglass's PC Display mod and `pcdisplay_bridge`).
 Start with the [project README](../README.md) for an overview.
 
@@ -11,7 +11,6 @@ Start with the [project README](../README.md) for an overview.
 | [Installation](install.md) | Releases, requirements, Linux KMS capture permissions |
 | [Command-line usage](usage.md) | Starting a stream, resolution, statistics, options |
 | [Picture in picture and transparency](pip-and-transparency.md) | GFX1 pane, colour key, GUI and pane opacity |
-| [Head tracking into games](head-tracking.md) | opentrack output, Wine/Proton, Linux games |
 | [Transport](transports.md) | The goggles' link interfaces and the bridge's link stream |
 | [Controls (panel)](web-ui.md) | The panel's interface, live settings, preview |
 | [macOS](macos.md) | ScreenCaptureKit, VideoToolbox, the app bundle |

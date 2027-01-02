@@ -5,7 +5,7 @@
 ## Modes
 
 - `pcdisplay [options]` streams with the given options (the CLI defaults for the rest), prints the statistics line on
-  stderr and exits when the stream ends. Nothing is saved. Keys on stdin (each + Enter): `r` recenters, `i` forces a
+  stderr and exits when the stream ends. Nothing is saved. Keys on stdin (each + Enter): `i` forces a
   keyframe, `q` quits.
 - `pcdisplay --rpc` (no other option) is what the PC Display panel of the tinkerglass app starts: the
   [RPC protocol](protocol/rpc.md) on stdin and stdout, with the [controls](web-ui.md) in the panel. pcdisplay opens no
@@ -21,8 +21,6 @@ Connect the goggles over USB, then run:
 pcdisplay --list                                  # outputs, planes, framebuffer formats
 pcdisplay                                         # capture the first screen, best encoder
 pcdisplay --output eDP-1 --encoder nvenc --bitrate 30M
-pcdisplay --head-tracking                         # stream + head tracking to opentrack
-pcdisplay --no-video --print-pose                 # head tracking only
 pcdisplay --source pipewire --restore-token ~/.config/eyepiece.token   # Wayland portal, no root
 pcdisplay --source test --preview                 # test pattern + local ffplay preview
 pcdisplay --source file --input clip.mkv
@@ -51,7 +49,7 @@ the pointer position and shape Desktop Duplication reports (monochrome, colour a
 `on` always, `off` never. `cargo run -p eyepiece-capture --example dxgi-cursor -- auto 5 [output]` shows
 which case a machine is in.
 
-Stdin (command-line mode; with `--rpc` it carries the protocol): `r` recenter, `i` force an IDR, `q` quit
+Stdin (command-line mode; with `--rpc` it carries the protocol): `i` force an IDR, `q` quit
 (each + Enter). Ctrl-C quits cleanly (twice: hard). `--dump out.h264` also writes the exact Annex-B stream; `--no-connect
 --duration 10` encodes without a bridge (command-line mode). See `pcdisplay --help` for all
 options (`--fps` default 100 = goggles panel, `--bitrate` default 20M, `--sync
@@ -60,7 +58,7 @@ vblank|poll|timer`, `--reconnect`, `--host` for a directly reachable bridge, …
 Stats every 3 s:
 ```
 sent 100.3 fps 30.1 Mbit/s | shown 100.3 fps | capture→shown p50 7.5 ms p95 8.1 ms (capture→send 7.5) |
-decode … convert … | queue≤0 dropped 0 | pose … Hz | rtt 0.1 ms | pc: cap 99.9 fps, conv 3.6 enc 3.8 ms, cap→send p95 8.1, skip 0 idr 0
+decode … convert … | queue≤0 dropped 0 | rtt 0.1 ms | pc: cap 99.9 fps, conv 3.6 enc 3.8 ms, cap→send p95 8.1, skip 0 idr 0
 ```
 `capture` is the PC display's vblank at which the frame was on screen (KMS), buffer arrival
 (PipeWire), DXGI present time, or generation time (test/file). `conv` = capture → encoder
@@ -84,7 +82,6 @@ The Goggles N3 cannot show stereo: it has one screen.
 ## See also
 
 - [Picture in picture and transparency](pip-and-transparency.md)
-- [Head tracking into games](head-tracking.md)
 - [Transport](transports.md)
 - [Controls (panel)](web-ui.md)
 - [macOS](macos.md)

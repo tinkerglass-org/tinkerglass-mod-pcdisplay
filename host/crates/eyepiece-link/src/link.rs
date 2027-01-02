@@ -1,5 +1,5 @@
 //! Connection to the goggles bridge (pcdisplay_bridge, over a link stream or TCP): send side (video/stream/ping/ctrl), receive thread
-//! (pose, pong, frame reports, log, info), clock sync, IDR requests, opentrack output.
+//! (pong, frame reports, log, info), clock sync, IDR requests.
 
 use crate::clock::mono_us;
 use crate::control::{LinkStream, StreamReader};
@@ -8,7 +8,7 @@ use crate::stats::{Interval, Snapshot};
 use prost::Message;
 use std::collections::VecDeque;
 use std::io::{IoSlice, Read, Write};
-use std::net::{TcpStream, ToSocketAddrs, UdpSocket};
+use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
@@ -35,11 +35,6 @@ pub struct LinkOptions {
     pub addr: String,
     pub transport: LinkTransport,
     pub connect_timeout: Duration,
-    /// opentrack "UDP over network" target, e.g. 127.0.0.1:4242
-    pub opentrack: Option<String>,
-    pub print_pose: bool,
-    /// ask the bridge for head tracking (EP_POSE) on every (re)connect
-    pub head_tracking: bool,
 }
 
 /// Windowed minimum-RTT clock sync: offset = dev_clock - pc_clock from the ping with the
@@ -65,7 +60,6 @@ pub struct Shared {
     clock: Mutex<ClockSync>,
     pub stats: Mutex<Interval>,
     pub info: Mutex<Option<Info>>,
-    pub last_pose: Mutex<Option<Pose>>,
     key_request: AtomicBool,
     configure_ack: Mutex<Option<(u32, Option<u32>)>>,
     configure_cv: Condvar,
@@ -75,8 +69,6 @@ pub struct Shared {
     unacked: AtomicU32,
     t_first_unacked: AtomicU64,
     last_forced_idr: AtomicU64,
-    opentrack: Option<(UdpSocket, std::net::SocketAddr)>,
-    print_pose: bool,
     pub log: LogFn,
 }
 
@@ -212,24 +204,11 @@ impl Link {
 
     /// The threads over an open transport.
     fn start(writer: Writer, reader: Reader, raw: Option<TcpStream>, transport_name: String, o: &LinkOptions, log: LogFn) -> Result<Arc<Link>, String> {
-        let ot = match &o.opentrack {
-            Some(a) if !a.is_empty() => {
-                let addr = a
-                    .to_socket_addrs()
-                    .map_err(|e| format!("--opentrack {a}: {e}"))?
-                    .next()
-                    .ok_or_else(|| format!("--opentrack {a}: no address"))?;
-                let u = UdpSocket::bind("0.0.0.0:0").map_err(|e| e.to_string())?;
-                Some((u, addr))
-            }
-            _ => None,
-        };
         let shared = Arc::new(Shared {
             alive: AtomicBool::new(true),
             clock: Mutex::new(ClockSync::default()),
             stats: Mutex::new(Interval::default()),
             info: Mutex::new(None),
-            last_pose: Mutex::new(None),
             key_request: AtomicBool::new(false),
             configure_ack: Mutex::new(None),
             configure_cv: Condvar::new(),
@@ -238,8 +217,6 @@ impl Link {
             unacked: AtomicU32::new(0),
             t_first_unacked: AtomicU64::new(0),
             last_forced_idr: AtomicU64::new(0),
-            opentrack: ot,
-            print_pose: o.print_pose,
             log,
         });
         let link = Arc::new(Link {
@@ -264,9 +241,6 @@ impl Link {
         {
             let l = link.clone();
             std::thread::Builder::new().name("ep-ping".into()).spawn(move || l.ping_loop()).unwrap();
-        }
-        if o.head_tracking {
-            link.set_head_tracking(true).map_err(|e| e.to_string())?;
         }
         Ok(link)
     }
@@ -454,15 +428,8 @@ impl Link {
             None => Err(self.fail(std::io::Error::new(std::io::ErrorKind::TimedOut, format!("{name} not acknowledged")))),
         }
     }
-    pub fn recenter(&self) -> std::io::Result<()> {
-        self.send(wire::envelope::Message::Control(wire::Control { operation: EP_OP_RECENTER.into(), enabled: false }))
-    }
-    /// Start/stop the goggles' head-attitude stream (the IMU stream runs only while on).
-    pub fn set_head_tracking(&self, on: bool) -> std::io::Result<()> {
-        self.send(wire::envelope::Message::Control(wire::Control { operation: EP_OP_HEADTRACK.into(), enabled: on }))
-    }
     pub fn quit_bridge(&self) -> std::io::Result<()> {
-        self.send(wire::envelope::Message::Control(wire::Control { operation: EP_OP_QUIT.into(), enabled: false }))
+        self.send(wire::envelope::Message::Control(wire::Control { operation: EP_OP_QUIT.into() }))
     }
 
     /// Bytes written but not yet taken by the peer (the bridge): Linux SIOCOUTQ.
@@ -505,8 +472,7 @@ impl Link {
     /// Statistics since the last call.
     pub fn take_snapshot(&self, interval_s: f64) -> Snapshot {
         let iv = self.shared.stats.lock().unwrap().reset_keep_totals();
-        let pose = self.shared.last_pose.lock().unwrap().map(|p| (p.yaw, p.pitch));
-        Snapshot::from_interval(&iv, interval_s, self.shared.rtt_us(), pose)
+        Snapshot::from_interval(&iv, interval_s, self.shared.rtt_us())
     }
 
     fn ping_loop(&self) {
@@ -555,29 +521,6 @@ impl Link {
         let pane_alpha_ack = matches!(&envelope.message, Some(wire::envelope::Message::PaneAlphaAck(_)));
         let id = envelope.id;
         match envelope.message.ok_or_else(|| std::io::Error::other("envelope has no message"))? {
-            wire::envelope::Message::Pose(value) => {
-                let pose = Pose::try_from(value)
-                    .map_err(std::io::Error::other)?;
-                *sh.last_pose.lock().unwrap() = Some(pose);
-                sh.stats.lock().unwrap().poses += 1;
-                if let Some((u, a)) = &sh.opentrack {
-                    // opentrack UDP input: 6 little-endian doubles x,y,z,yaw,pitch,roll
-                    let mut b = [0u8; 48];
-                    for (i, v) in [0.0, 0.0, 0.0, pose.yaw as f64, pose.pitch as f64, pose.roll as f64]
-                        .iter()
-                        .enumerate()
-                    {
-                        b[i * 8..i * 8 + 8].copy_from_slice(&v.to_le_bytes());
-                    }
-                    let _ = u.send_to(&b, a);
-                }
-                if sh.print_pose {
-                    println!(
-                        "pose yaw={:7.2} pitch={:7.2} roll={:7.2} src={}",
-                        pose.yaw, pose.pitch, pose.roll, pose.source
-                    );
-                }
-            }
             wire::envelope::Message::Pong(pong) => {
                 let t_pc = pong.pc_us;
                 let t_dev = pong.device_us;
@@ -646,12 +589,11 @@ impl Link {
                 let i = Info::try_from(value)
                     .map_err(std::io::Error::other)?;
                 (sh.log)(format!(
-                    "bridge v{}: fb {}x{}, decoder={}, headtrack flags={:#x}",
+                    "bridge v{}: fb {}x{}, decoder={}",
                     i.version,
                     i.fb_w,
                     i.fb_h,
-                    i.decoder_name(),
-                    i.headtrack
+                    i.decoder_name()
                 ));
                 if i.version != EP_VERSION {
                     return Err(std::io::Error::other(format!("protocol version mismatch (bridge {}, pc {EP_VERSION})", i.version)));
@@ -794,8 +736,7 @@ mod tests {
         });
         let options = LinkOptions {
             addr: addr.to_string(), transport: LinkTransport::Tcp,
-            connect_timeout: Duration::from_secs(2), opentrack: None,
-            print_pose: false, head_tracking: false,
+            connect_timeout: Duration::from_secs(2),
         };
         let link = Link::connect(&options, Arc::new(|_| {})).unwrap();
         assert!(link.send_video(1, EP_CODEC_HEVC, true, &[1]).is_err());
@@ -861,8 +802,7 @@ mod tests {
             let captured = messages.clone();
             let options = LinkOptions {
                 addr: addr.to_string(), transport: LinkTransport::Tcp,
-                connect_timeout: Duration::from_secs(2), opentrack: None,
-                print_pose: false, head_tracking: false,
+                connect_timeout: Duration::from_secs(2),
             };
             let link = Link::connect(&options, Arc::new(move |message| captured.lock().unwrap().push(message))).unwrap();
             let deadline = Instant::now() + Duration::from_secs(2);
@@ -920,8 +860,7 @@ mod tests {
         });
         let options = LinkOptions {
             addr: addr.to_string(), transport: LinkTransport::Tcp,
-            connect_timeout: Duration::from_secs(2), opentrack: None,
-            print_pose: false, head_tracking: false,
+            connect_timeout: Duration::from_secs(2),
         };
         let link = Link::connect(&options, Arc::new(|_| {})).unwrap();
         let until = Instant::now() + Duration::from_secs(2);
@@ -970,8 +909,7 @@ mod tests {
         });
         let options = LinkOptions {
             addr: addr.to_string(), transport: LinkTransport::Tcp,
-            connect_timeout: Duration::from_secs(2), opentrack: None,
-            print_pose: false, head_tracking: false,
+            connect_timeout: Duration::from_secs(2),
         };
         let link = Link::connect(&options, Arc::new(|_| {})).unwrap();
         let until = Instant::now() + Duration::from_secs(2);
@@ -1013,8 +951,7 @@ mod tests {
         });
         let options = LinkOptions {
             addr: addr.to_string(), transport: LinkTransport::Tcp,
-            connect_timeout: Duration::from_secs(2), opentrack: None,
-            print_pose: false, head_tracking: false,
+            connect_timeout: Duration::from_secs(2),
         };
         let link = Link::connect(&options, Arc::new(|_| {})).unwrap();
         let until = Instant::now() + Duration::from_secs(2);
@@ -1133,7 +1070,6 @@ mod tests {
             clock: Mutex::new(ClockSync::default()),
             stats: Mutex::new(Interval::default()),
             info: Mutex::new(None),
-            last_pose: Mutex::new(None),
             key_request: AtomicBool::new(false),
             configure_ack: Mutex::new(None),
             configure_cv: Condvar::new(),
@@ -1142,8 +1078,6 @@ mod tests {
             unacked: AtomicU32::new(0),
             t_first_unacked: AtomicU64::new(0),
             last_forced_idr: AtomicU64::new(0),
-            opentrack: None,
-            print_pose: false,
             log: Arc::new(|_| {}),
         });
         let raw = client.try_clone().unwrap();
@@ -1210,8 +1144,7 @@ mod tests {
         goggles.to_client.send(crate::control::frame_bytes(1, b)).unwrap();
         let options = LinkOptions {
             addr: String::new(), transport: LinkTransport::Usb { serial: None, launch: None },
-            connect_timeout: Duration::from_secs(2), opentrack: None,
-            print_pose: false, head_tracking: false,
+            connect_timeout: Duration::from_secs(2),
         };
         let reader = stream.reader();
         let link = Link::start(Writer::Stream(stream), Reader::Stream(reader), None, "test".into(), &options, Arc::new(|_| {})).unwrap();
@@ -1258,8 +1191,7 @@ mod tests {
         let stream = opener.join().unwrap().unwrap();
         let options = LinkOptions {
             addr: String::new(), transport: LinkTransport::Usb { serial: None, launch: None },
-            connect_timeout: Duration::from_secs(2), opentrack: None,
-            print_pose: false, head_tracking: false,
+            connect_timeout: Duration::from_secs(2),
         };
         let messages = Arc::new(Mutex::new(Vec::new()));
         let captured = messages.clone();

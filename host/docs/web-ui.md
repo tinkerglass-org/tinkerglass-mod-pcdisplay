@@ -2,7 +2,7 @@
 
 The controls of the stream (TypeScript and Svelte, `host/web/src/lib`) are shown by the PC Display panel of the
 tinkerglass app when its **Streaming mode** is *PC Display program* (the other mode, *This page*, streams from the
-browser and has no program). They have live settings, statistics, the head pose and an encoded preview, in the app's
+browser and has no program). They have live settings, statistics and an encoded preview, in the app's
 design tokens and in its light and dark scheme. The panel starts
 `pcdisplay --rpc` and talks to the same engine as the command line through the [RPC protocol](protocol/rpc.md) over
 the program's stdin and stdout: pcdisplay opens no port and serves no web page. The settings are kept as described in
@@ -18,7 +18,7 @@ gets the path back) and the path field accepts a typed or pasted path. There is 
 stream sends a keyframe every two seconds (`--gop`), on every connect and whenever the goggles or the
 preview need one, and `i` + Enter in the terminal still forces one.
 
-- **Overview** shows the stream preview and the head pose, plus the graphical picture-in-picture editor and the
+- **Overview** shows the stream preview, plus the graphical picture-in-picture editor and the
   transparency tuning. Drag the pane or its corner to move or resize it; pixel fields allow precise keyboard
   control. Enabling transparency defaults to *Key Color* with a green key. GUI and pane opacity are always
   available here and in Settings.
@@ -35,7 +35,7 @@ preview need one, and `i` + Enter in the terminal still forces one.
 
 Settings are owned and persisted by `pcdisplay`, not by the panel, and a stream that was running resumes
 when pcdisplay starts again. The panel stores only view preferences. New
-configurations enable cursor capture and head tracking by default; saved values and CLI defaults are unchanged.
+configurations enable cursor capture by default; saved values and CLI defaults are unchanged.
 The settings schema in each state carries the choices this machine supports and hides settings that do not
 apply to the chosen source, encoder or connection.
 
@@ -47,7 +47,7 @@ While a stream runs:
 - colour key and source alpha change live when the stream is already transparent with the same geometry;
 - with a bridge that supports reconfiguration, pane geometry and the opaque or transparent format change
   without restarting the bridge;
-- GUI and pane opacity and head tracking apply immediately.
+- GUI and pane opacity apply immediately.
 
 A change that cannot be applied live, including any live capture change with VAAPI encoding, leaves the
 previous capture active and the setting marked as pending; a **Restart** button appears beside the stream

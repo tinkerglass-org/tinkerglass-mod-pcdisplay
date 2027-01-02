@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /*
- * pcdisplay_bridge — goggles side of the PC Display mod (DJI Goggles 3 as a USB PC display
- * with head tracking).
+ * pcdisplay_bridge — goggles side of the PC Display mod (DJI Goggles 3 as a USB PC display).
  *
  *   PC ──link stream (core.link, tg_stream.h)──► pcdisplay_bridge ──► hw decode
  *                                                      ──► VIDEO0 plane / GFX1 pane
- *   PC ◄── head pose / frame stats ── pcdisplay_bridge ◄── MCU head attitude (hub, 100 Hz)
+ *   PC ◄── frame stats ── pcdisplay_bridge
  *
  * Started from the More menu (tinkerglass core.menu) or by a launch request (the PC app and the
  * web app through the control link, `tg dev open pcdisplay`): the same way, the same binary. Once it
@@ -49,7 +48,7 @@
 static int  opt_port = -1;          /* -p: TCP for host tests; normal use is the link stream only */
 static int  opt_fb_w = 1920, opt_fb_h = 1080;
 static int  opt_cvt_threads = 4;
-static int  opt_video = 1, opt_headtrack = 1, opt_back = 0, opt_once = 0, opt_mcu_stop = 0;
+static int  opt_video = 1, opt_back = 0, opt_once = 0;
 static int  opt_any_addr = 0, opt_null_dec = 0;
 /* VC8000D + zero-copy scan-out on both eyes (measured on device: 60 fps, decode 2.7 ms). */
 static int  opt_hw_frames = 12, opt_hw_sync = -1;
@@ -313,34 +312,7 @@ static void send_log_to_client(const char *s) {
     t_in_log = 0;
 }
 
-/* ---- head pose ----------------------------------------------------------- */
-static pthread_mutex_t g_pose_mu = PTHREAD_MUTEX_INITIALIZER;
-static float g_yaw0;
-static int g_recenter = 1;      /* first sample defines "straight ahead" */
-static uint32_t g_pose_count;
-static uint8_t g_ht_flags;
-
-/* MCU head attitude (helper process, 100 Hz).  Pitch/roll are gravity-
- * referenced and kept; yaw is arbitrary and drifts → recenter yaw only.   */
-static void on_pose(float yaw, float pitch, float roll) {
-    pthread_mutex_lock(&g_pose_mu);
-    if (g_recenter) { g_yaw0 = yaw; g_recenter = 0; }
-    float y = yaw - g_yaw0;
-    g_pose_count++;
-    pthread_mutex_unlock(&g_pose_mu);
-    while (y > 180.f) y -= 360.f;
-    while (y < -180.f) y += 360.f;
-    g_ht_flags |= 1;
-    eyepiece_rpc_v1_Envelope message = eyepiece_rpc_v1_Envelope_init_zero;
-    message.which_message = eyepiece_rpc_v1_Envelope_pose_tag;
-    message.message.pose = (eyepiece_rpc_v1_Pose){
-        .device_us = now_us(), .yaw = y, .pitch = pitch, .roll = roll,
-        .active = true, .source = eyepiece_rpc_v1_PoseSource_POSE_SOURCE_MCU
-    };
-    tx(&message);
-}
-
-static void *pose_thread(void *arg) {
+static void *shutdown_thread(void *arg) {
     (void)arg;
     while (!g_exit) usleep(4000);
     /* The goggles' UI, warnings included, stays hidden until this process ends. If something here never
@@ -376,12 +348,10 @@ static int open_input(const char *want, const char *fallback) {
 
 /* The bridge's own buttons, read next to the UI (core.display keeps them from the UI: all of
  * them while the GUI is hidden, only the lease's keys while it shows and is not busy):
- *  - OK recenters head tracking while the PC has it on;
  *  - Back (-b, menu launches): a click (< 1.5 s) or a long hold exits. Nothing counts in the
  *    first 2 s: a stray Back event was seen once right after a dji_glasses restart.
  * While the GUI shows and is busy (its menu, a panel, a dialog) the buttons are the UI's. */
 static int ui_busy_now(void);
-static int g_ht_on;             /* the PC has head tracking on: OK recenters */
 static volatile int g_gui_alpha;
 
 static void *key_thread(void *arg) {
@@ -412,22 +382,14 @@ static void *key_thread(void *arg) {
             (void)!read(pf[1].fd, &ev, sizeof(ev));   /* 5D directions: not the bridge's */
         if (!(pf[0].revents & POLLIN)) continue;
         if (read(pf[0].fd, &ev, sizeof(ev)) != (ssize_t)sizeof(ev)) break;
-        if (ev.type != EV_KEY || (ev.code != KEY_BACK && ev.code != KEY_ENTER)) continue;
+        if (ev.type != EV_KEY || ev.code != KEY_BACK) continue;
         if (g_gui_alpha && ui_busy_now()) { t_down = 0; continue; }   /* the UI's menu has them */
-        if (ev.code == KEY_ENTER) {
-            if (ev.value == 1 && g_ht_on) {
-                pthread_mutex_lock(&g_pose_mu); g_recenter = 1; pthread_mutex_unlock(&g_pose_mu);
-                vlog("OK -> recenter");
-            }
-            continue;
-        }
-        if (!opt_back) continue;
         vlog("back: key %s at +%.2f s", ev.value ? "down" : "up", (t - t_start) / 1e6);
         if (t - t_start < 2000000) { t_down = 0; continue; }
         if (ev.value == 1) { t_down = t; continue; }
         if (ev.value == 0 && t_down) {
             vlog("Back clicked → exiting");
-            g_exit = 1;               /* pose_thread wakes accept()/recv() */
+            g_exit = 1;               /* shutdown_thread wakes accept()/recv() */
         }
         t_down = 0;
     }
@@ -677,7 +639,7 @@ static void *decode_thread(void *arg) {
  * on exit; if we die, the kernel drops the lock and core.display restores the
  * GUI by itself. The waiting screen is a pre-encoded IDR (gen_waiting.sh)
  * decoded onto VIDEO0 like a PC frame. Without core.display's answer there is
- * no video (head tracking only).                                            */
+ * no video.                                                                 */
 static int g_hide_fd = -1;
 static int g_gui_hidden;
 
@@ -701,7 +663,6 @@ static int ui_busy_now(void) { return access(hide_path(2), F_OK) == 0; }
  * length, rewritten in place, so core.display never reads a short or empty line. */
 static void lease_write(int fd) {
     char keys[16] = "", b[64];
-    if (g_ht_on) snprintf(keys, sizeof keys, "%d", KEY_ENTER);
     if (opt_back) snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%s%d", keys[0] ? "," : "", KEY_BACK);
     int n = snprintf(b, sizeof b, "%d alpha=%d keys=%s", (int)getpid(), g_gui_alpha, keys);
     memset(b + n, ' ', sizeof b - 1 - (size_t)n);
@@ -880,7 +841,7 @@ static void serve_client(int fd, int stream) {
     eyepiece_rpc_v1_Envelope info = eyepiece_rpc_v1_Envelope_init_zero;
     info.which_message = eyepiece_rpc_v1_Envelope_info_tag;
     info.message.info = (eyepiece_rpc_v1_Info){ EP_VERSION, (uint16_t)opt_fb_w, (uint16_t)opt_fb_h,
-                       (uint8_t)(opt_video && !opt_null_dec ? 2 : 0), g_ht_flags, caps };
+                       (uint8_t)(opt_video && !opt_null_dec ? 2 : 0), caps };
     tx(&info);
     vlog("client connected");
     status_write(1);
@@ -998,16 +959,7 @@ static void serve_client(int fd, int stream) {
             break;
         }
         case eyepiece_rpc_v1_Envelope_control_tag:
-            if (h.message.control.operation == eyepiece_rpc_v1_ControlOperation_CONTROL_RECENTER) {
-                pthread_mutex_lock(&g_pose_mu); g_recenter = 1; pthread_mutex_unlock(&g_pose_mu);
-                vlog("recenter requested");
-            } else if (h.message.control.operation == eyepiece_rpc_v1_ControlOperation_CONTROL_HEADTRACK) {
-                vlog("head tracking %s requested", h.message.control.enabled ? "on" : "off");
-                if (h.message.control.enabled) { pthread_mutex_lock(&g_pose_mu); g_recenter = 1; pthread_mutex_unlock(&g_pose_mu); }
-                if (opt_headtrack) headtrack_enable(h.message.control.enabled != 0);
-                g_ht_on = opt_headtrack && h.message.control.enabled;
-                if (g_hide_fd >= 0) lease_write(g_hide_fd);   /* OK is ours only while it recenters */
-            } else if (h.message.control.operation == eyepiece_rpc_v1_ControlOperation_CONTROL_QUIT) {
+            if (h.message.control.operation == eyepiece_rpc_v1_ControlOperation_CONTROL_QUIT) {
                 vlog("quit requested by PC");
                 g_exit = 1;
             } else {
@@ -1024,9 +976,8 @@ static void serve_client(int fd, int stream) {
             pthread_mutex_lock(&g_q_mu);
             uint32_t dropped = g_dropped;
             pthread_mutex_unlock(&g_q_mu);
-            vlog("rx %.1f fps, %.2f Mbit/s, dropped %u, pose samples %u",
-                 frames * 1e6 / (double)(t - t_stat), bytes * 8.0 / (double)(t - t_stat),
-                 dropped, g_pose_count);
+            vlog("rx %.1f fps, %.2f Mbit/s, dropped %u",
+                 frames * 1e6 / (double)(t - t_stat), bytes * 8.0 / (double)(t - t_stat), dropped);
             frames = bytes = 0; t_stat = t;
         }
     }
@@ -1035,8 +986,6 @@ static void serve_client(int fd, int stream) {
     g_cfd_stream = 0;
     pthread_mutex_unlock(&g_tx_mu);
     close(fd);
-    if (opt_headtrack) headtrack_enable(0);   /* only while a PC asks for it */
-    g_ht_on = 0;                              /* nothing of a connection outlives it */
     if (g_gui_alpha) gui_alpha_set(0);
     else if (g_hide_fd >= 0) lease_write(g_hide_fd);
     pthread_mutex_lock(&g_q_mu);
@@ -1069,9 +1018,7 @@ static void usage(const char *a0) {
         "  -A          with -p: listen on all interfaces instead of loopback\n"
         "  -s WxH      panel size the bridge reports (default 1920x1080)\n"
         "  -c N        colour-convert threads for alpha panes (default 4)\n"
-        "  -V          no video (head tracking only)\n"
-        "  -H          no head tracking\n"
-        "  -Z          run the hub's MCU head-attitude stopper, then exit (recovery)\n"
+        "  -V          no video\n"
         "  -b          exit on Back key (menu launches)\n"
         "  -1          exit after the first client disconnects, or when none came within %d s\n"
         "              (PC sessions; needed for GFX1 panes)\n"
@@ -1088,9 +1035,8 @@ static void usage(const char *a0) {
 /* One bridge at a time, the newest wins. A second bridge (menu tap while a
  * PC-deployed one runs, or the other way round) used to fail on the busy port
  * and, on its way out, overwrite the log and the running bridge's state. Now the newcomer asks the holder of
- * tinkerglass.lock to shut down cleanly (SIGTERM: stops head tracking, hands the
- * display back), waits for the lock, and only then touches shared state. Its
- * head-tracking subscription at the hub ends with its socket.              */
+ * tinkerglass.lock to shut down cleanly (SIGTERM: hands the display back), waits
+ * for the lock, and only then touches shared state.                         */
 static int g_took_over = 0;
 
 /* $TG_RUN_DIR/ready: "<pid>" while this bridge serves its clients (core.link waits for it). */
@@ -1129,7 +1075,7 @@ static int take_over(void) {
         int ok = 0;
         for (int i = 0; i < 50 && !ok; i++) { usleep(100000); ok = flock(fd, LOCK_EX | LOCK_NB) == 0; }
         if (!ok && old > 1) {
-            kill(old, SIGKILL);                  /* its hub subscription ends with its socket */
+            kill(old, SIGKILL);
             for (int i = 0; i < 30 && !ok; i++) { usleep(100000); ok = flock(fd, LOCK_EX | LOCK_NB) == 0; }
         }
         if (!ok) { close(fd); return -1; }
@@ -1143,14 +1089,13 @@ static int take_over(void) {
 
 int main(int argc, char **argv) {
     int o;
-    while ((o = getopt(argc, argv, "p:As:c:VHb1NF:S:L:O:l:Zh")) != -1) {
+    while ((o = getopt(argc, argv, "p:As:c:Vb1NF:S:L:O:l:h")) != -1) {
         switch (o) {
         case 'p': opt_port = atoi(optarg); break;
         case 'A': opt_any_addr = 1; break;
         case 's': if (sscanf(optarg, "%dx%d", &opt_fb_w, &opt_fb_h) != 2) { usage(argv[0]); return 2; } break;
         case 'c': opt_cvt_threads = atoi(optarg); break;
         case 'V': opt_video = 0; break;
-        case 'H': opt_headtrack = 0; break;
         case 'b': opt_back = 1; break;
         case '1': opt_once = 1; break;
         case 'N': opt_null_dec = 1; break;
@@ -1167,16 +1112,8 @@ int main(int argc, char **argv) {
         case 'L': sscanf(optarg, "%d,%d,%d", &opt_hw_tune.no_reorder, &opt_hw_tune.flag24,
                          &opt_hw_tune.val2c); break;
         case 'l': opt_log = optarg; break;
-        case 'Z': opt_mcu_stop = 1; break;   /* only run the hub's MCU attitude stopper */
         default: usage(argv[0]); return 2;
         }
-    }
-    if (opt_mcu_stop) {
-        /* manual recovery: stderr only — never touch the running bridge's log
-         * file or display. Execs the hub's stopper.                       */
-        int rc = headtrack_stop_cli();
-        fflush(stderr);
-        _exit(rc);   /* skip DJI framework atexit/destructors */
     }
     opt_hw_tune.direct_vops = opt_null_dec ? 0 : opt_direct;
     if (take_over() < 0) {
@@ -1217,7 +1154,7 @@ int main(int argc, char **argv) {
     if (opt_video && !opt_null_dec) dispout_reset_stale_3d();
     /* The key thread runs before the wait below so that Back cancels a queued launch; it only reads
      * the buttons and takes no display resource. */
-    if (opt_back || opt_headtrack) {
+    if (opt_back) {
         r = pthread_create(&th, NULL, key_thread, NULL);
         if (r != 0) {
             vlog("key thread creation failed: %s", strerror(r));
@@ -1239,14 +1176,11 @@ int main(int argc, char **argv) {
             snprintf(g_flag_path, sizeof(g_flag_path), "%s", hide_path(0));
             vlog("GUI plane hidden by core.display");
         } else {
-            vlog("core.display did not hide the GUI (are the mods running?) → head tracking only");
+            vlog("core.display did not hide the GUI (are the mods running?) → no video");
             opt_video = 0;
         }
     }
-    if (opt_headtrack && headtrack_start(on_pose) < 0)
-        vlog("head tracking unavailable (no client thread)");
-
-    r = pthread_create(&th, NULL, pose_thread, NULL);
+    r = pthread_create(&th, NULL, shutdown_thread, NULL);
     if (r != 0) {
         vlog("shutdown watcher thread creation failed: %s", strerror(r));
         startup_failed = 1;
@@ -1338,7 +1272,6 @@ shutdown:
     if (decode_started && g_pane_active) pthread_join(decode_th, NULL);   /* releases GFX1 */
     else if (decode_started) pthread_detach(decode_th);
     if (ls >= 0) close(ls);
-    if (opt_headtrack) headtrack_stop();
     dispout_stereo_off();                /* VOP0 back to the 2D timing */
     restore_arhome();
     if (g_gui_hidden) gui_hide_end();    /* core.display shows the GUI plane again */

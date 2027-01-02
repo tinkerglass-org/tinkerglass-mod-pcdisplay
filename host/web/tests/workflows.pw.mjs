@@ -418,17 +418,6 @@ test("generated run names stay unique after deleting a pin", async ({ page }) =>
   ]);
 });
 
-test("head tracking control is disabled when setting is unavailable", async ({ page }) => {
-  const schemaWithoutHeadTracking = {
-    ...schema,
-    settings: schema.settings.filter((setting) => setting.name !== "head_tracking"),
-  };
-  await page.addInitScript(installMockWorker, schemaWithoutHeadTracking);
-  await page.reload();
-  await expect(page.getByText("Worker: Connected")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Start Head Tracking" })).toBeDisabled();
-});
-
 for (const viewport of [
   { width: 1440, height: 900 },
   { width: 375, height: 812 },

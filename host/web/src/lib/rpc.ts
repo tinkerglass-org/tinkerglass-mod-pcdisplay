@@ -14,7 +14,6 @@ export type RpcCommand = Pick<
   | "start"
   | "stop"
   | "restart"
-  | "recenter"
   | "forceIdr"
   | "setPreview"
   | "setCommandLine"
@@ -237,7 +236,6 @@ export class RpcClient {
           "state",
           "error",
           "log",
-          "pose",
           "metrics",
           "preview",
           "acknowledged",

@@ -14,9 +14,8 @@ mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"
 cd "$HERE"
 
-SRCS="pcdisplay_bridge.c wire.c hwdec.c dispout.c yuv2bgra.c headtrack.c gen/eyepiece-rpc.pb.c
+SRCS="pcdisplay_bridge.c wire.c hwdec.c dispout.c yuv2bgra.c gen/eyepiece-rpc.pb.c
       $ROOT/device/lib/nanopb/pb_common.c $ROOT/device/lib/nanopb/pb_encode.c $ROOT/device/lib/nanopb/pb_decode.c"
-# -DTG_HOST: -Z looks for the hub below $TG_ROOT
 "${HOST_CC:-gcc}" -O2 -Wall -Wextra -Wno-unused-parameter -std=gnu11 -DTG_HOST -g \
   -I"$HERE" -I"$HERE/gen" -I"$ROOT/device/lib/nanopb" -I"$ROOT/device/sdk" \
   -o "$OUT/pcdisplay_bridge_host" $SRCS -ldl -lm -lpthread

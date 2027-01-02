@@ -22,7 +22,6 @@ pub struct Interval {
     pub q_max: u32,
     /// bridge's cumulative drop counter (last seen)
     pub dropped: u32,
-    pub poses: u32,
     /// capture → AU handed to the socket, µs
     pub cap_send: Vec<u32>,
     /// capture → encoder input (convert/scale/upload), µs
@@ -52,7 +51,6 @@ impl Interval {
         self.cvt.extend_from_slice(&other.cvt);
         self.q_max = self.q_max.max(other.q_max);
         self.dropped = other.dropped;
-        self.poses += other.poses;
         self.cap_send.extend_from_slice(&other.cap_send);
         self.cap_enc.extend_from_slice(&other.cap_enc);
         self.enc.extend_from_slice(&other.enc);
@@ -94,9 +92,7 @@ pub struct Snapshot {
     pub skipped: u32,
     pub idr: u32,
     pub captured_fps: f64,
-    pub pose_hz: f64,
     pub rtt_ms: f64,
-    pub yaw_pitch: Option<(f32, f32)>,
     // p95s and capture→received (not in `line()`; for UIs)
     pub cap_enc_p95_ms: f64,
     pub enc_p95_ms: f64,
@@ -107,7 +103,7 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
-    pub fn from_interval(s: &Interval, interval_s: f64, rtt_us: Option<u64>, pose: Option<(f32, f32)>) -> Snapshot {
+    pub fn from_interval(s: &Interval, interval_s: f64, rtt_us: Option<u64>) -> Snapshot {
         Snapshot {
             interval_s,
             report_interval_s: interval_s,
@@ -127,9 +123,7 @@ impl Snapshot {
             skipped: s.skipped,
             idr: s.idr,
             captured_fps: s.captured as f64 / interval_s,
-            pose_hz: s.poses as f64 / interval_s,
             rtt_ms: rtt_us.map(|r| r as f64 / 1000.0).unwrap_or(f64::NAN),
-            yaw_pitch: pose,
             cap_enc_p95_ms: pct_ms(&s.cap_enc, 0.95),
             enc_p95_ms: pct_ms(&s.enc, 0.95),
             dec_p95_ms: pct_ms(&s.dec, 0.95),
@@ -143,7 +137,7 @@ impl Snapshot {
     pub fn line(&self) -> String {
         let mut m = format!(
             "sent {:5.1} fps {:5.1} Mbit/s | shown {:5.1} fps | capture→shown p50 {:5.1} ms p95 {:5.1} ms \
-             (capture→send {:4.1}) | decode {:4.1} ms convert {:4.1} ms | queue≤{} dropped {} | pose {:5.1} Hz | rtt {:.1} ms",
+             (capture→send {:4.1}) | decode {:4.1} ms convert {:4.1} ms | queue≤{} dropped {} | rtt {:.1} ms",
             self.sent_fps,
             self.mbps,
             self.shown_fps,
@@ -154,16 +148,12 @@ impl Snapshot {
             self.cvt_p50_ms,
             self.q_max,
             self.dropped,
-            self.pose_hz,
             self.rtt_ms
         );
         m += &format!(
             " | pc: cap {:5.1} fps, conv {:4.1} enc {:4.1} ms, cap→send p95 {:4.1}, skip {} idr {}",
             self.captured_fps, self.cap_enc_p50_ms, self.enc_p50_ms, self.cap_send_p95_ms, self.skipped, self.idr
         );
-        if let Some((y, p)) = self.yaw_pitch {
-            m += &format!(" | yaw {y:6.1} pitch {p:6.1}");
-        }
         m
     }
 }

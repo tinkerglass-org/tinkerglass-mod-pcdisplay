@@ -4,7 +4,7 @@
  KMS plane / PipeWire / X11 / DXGI ──► convert (GPU: scale, letterbox, NV12) ──► encode (NVENC/VAAPI/…)
         stamped at PC vblank               stage A thread                          stage B thread
                                                                                        │ Annex-B AU, pts = capture time
- opentrack UDP ◄── pose ◄──────── bridge protocol (link stream on USB) ◄───────────────┘──► pcdisplay_bridge
+ link stream on USB (bridge protocol) ─────────────────────────────────────────────────┘──► pcdisplay_bridge
 ```
 
 ## Design and latency
@@ -13,11 +13,10 @@ The workspace crates (`crates/`) keep the engine usable without a UI:
 
 | crate | contents |
 |---|---|
-| `eyepiece-link` | The [bridge protocol](protocol/bridge.md) over a link stream (or TCP to a test bridge) without an extra access-unit copy, the receive thread, windowed min-RTT clock sync, keyframe requests, opentrack output, statistics; tinkerglass's control link on a USB link interface (`control`, `usb`). No FFmpeg. |
+| `eyepiece-link` | The [bridge protocol](protocol/bridge.md) over a link stream (or TCP to a test bridge) without an extra access-unit copy, the receive thread, windowed min-RTT clock sync, keyframe requests, statistics; tinkerglass's control link on a USB link interface (`control`, `usb`). No FFmpeg. |
 | `eyepiece-capture` | The `Capture` trait and its backends: `kms` (libdrm, vblank pacing), `x11` (XShm), `portal` (PipeWire, default feature `pipewire`), `dxgi` (Windows) and `screencapturekit` (macOS), plus `pacer` (refresh decimation). No FFmpeg. |
 | `eyepiece-av` | FFmpeg bindings (bindgen), zero-copy DMA-BUF and CPU frame wrapping, the GPU converter (libavfilter), encoder presets, Annex-B handling, test and file sources. |
 | `pcdisplay` | `session::run(Config, Control, Events)` (the library API), `cli` (options to `Config`), `goggles` (tinkerglass's status and the mods' settings over the control link), and `rpc` (settings and session control over stdin and stdout). |
-| `eyepiece-xr` | A separate small tool that forwards the opentrack pose into Monado's remote driver for OpenXR on Linux; see [head tracking](head-tracking.md#openxr-through-monado-linux-experimental). |
 
 Latency measures:
 - **Refresh-synchronised capture.** KMS: `drmWaitVBlank` on the plane's CRTC, then the
@@ -51,7 +50,7 @@ A session is one capture/encode/send pipeline. It is configured once and can be 
 3. A live pane or transparency change builds the new converter and encoder first, then sends a `Configure`; only after
    the acknowledgement does it start sending the new stream, beginning with a keyframe. A rejected change keeps the old
    stream running.
-4. Frame reports, pose, and clock-sync pongs come back on the same connection and feed the statistics and opentrack.
+4. Frame reports and clock-sync pongs come back on the same connection and feed the statistics.
 
 The [RPC protocol](protocol/rpc.md) and the [panel's controls](web-ui.md) control the same engine.
 
@@ -75,7 +74,7 @@ The [RPC protocol](protocol/rpc.md) and the [panel's controls](web-ui.md) contro
 | Topic | Where |
 |---|---|
 | Install and run | [install](install.md), [usage](usage.md) |
-| Features | [PiP and transparency](pip-and-transparency.md), [head tracking](head-tracking.md), [transports](transports.md), [controls](web-ui.md), [macOS](macos.md) |
+| Features | [PiP and transparency](pip-and-transparency.md), [transports](transports.md), [controls](web-ui.md), [macOS](macos.md) |
 | Wire formats | [bridge protocol](protocol/bridge.md), [RPC protocol](protocol/rpc.md) |
 | Goggles side | [bridge and mod](goggles/bridge.md), [display composition](goggles/display-composition.md), [device dump](goggles/device-dump.md) |
 | Build, test, release | [building](development/building.md) |

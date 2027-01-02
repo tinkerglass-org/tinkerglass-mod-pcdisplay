@@ -3,13 +3,13 @@
 The goggles half lives in [tinkerglass](https://github.com/tinkerglass-org/tinkerglass), the Goggles 3 mod
 platform. Its **PC Display** mod adds *PC Display* to the goggles' More menu and ships
 **`pcdisplay_bridge`**, a native binary that receives the video stream, decodes it in hardware, drives the
-display and returns head tracking. This page documents it from the PC project's point of view. The wire format is
+display. This page documents it from the PC project's point of view. The wire format is
 in the [bridge protocol](../protocol/bridge.md); how the display composes layers is in
 [display composition](display-composition.md).
 
 ```
 PC ──link stream (control link on USB, core.link)──► pcdisplay_bridge ──► VC8000D decode ──► VIDEO0 or GFX1 plane
-PC ◄──── head pose / frame stats ──── pcdisplay_bridge ◄── MCU head attitude (100 Hz)
+PC ◄──── frame stats ──── pcdisplay_bridge
 ```
 
 Everything here is experimental; **never use it while flying.**
@@ -32,7 +32,7 @@ listed under tinkerglass differences and win where they disagree.
 
 ## Requirements
 
-- tinkerglass with control protocol 2 installed on the goggles with the **PC Display** mod 0.6.0 or newer, its
+- tinkerglass with control protocol 2 installed on the goggles with the **PC Display** mod 0.10.0 or newer, its
   mods running and the goggles in tinkerglass's USB mode (install and start steps are in the tinkerglass
   documentation).
 - The PC side, **pcdisplay** 0.5.0 or newer (this repository). No `adb`.
@@ -115,7 +115,7 @@ A running GFX1 stream can be replaced by sending another `Configure` (see
 - **GUI opacity** (`GuiAlpha`, the PC's `--gui-opacity`) is the opacity of the goggles' own UI, which lies above
   the video and the pane. tinkerglass's display service sets it on the GUI plane while the bridge holds its
   display lease. A connection starts at 0: the UI is hidden and gets no buttons. Above 0 the UI is shown and gets
-  the buttons, except the ones the bridge uses while no UI menu is open: OK recenters head tracking, and Back
+  the buttons, except the one the bridge uses while no UI menu is open: Back
   ends a bridge started from the menu. The opacity ends with the connection.
 - **Pane opacity** multiplies source and colour-key alpha. Alpha panes use pixel blending;
   opaque panes use hardware global alpha.
@@ -129,12 +129,7 @@ configured through the protocol, not through options.
 
 ## Safety
 
-- **Head tracking.** To get head tracking, the bridge starts the goggles' MCU attitude stream
-  (bus command `0x15/0x31` to the MCU). It sends only two fixed payloads, start and stop, and
-  stops the stream on every exit path: normal exit, the bridge dying (the helper process gets a
-  parent-death signal) and the helper dying (the bridge runs a stopper). If the stream is ever
-  left running, run `/vendor/tinkerglass/current/mods/pcdisplay/bin/pcdisplay_bridge -Z`; it sends only the stop
-  and exits.
+- **No MCU access.** The bridge never talks to the MCU; head tracking moved to the OpenTrack mod.
 - **Files.** At runtime the bridge writes only under tinkerglass's run directory
   (`/data/vendor/tinkerglass/run`): its log and the display lease. It never writes `/system`, `/vendor` or any
   partition. The lease is a file lock, so the display service restores the UI when the bridge exits or crashes.
@@ -157,7 +152,6 @@ configured through the protocol, not through options.
   on a separate thread.
 - `dispout.c` drives the display, tracks scan-out buffers across VOPs, and reclaims dropped frames. A
   buffer rejected by every VOP stays with its caller.
-- `headtrack.c` gets the head attitude from tinkerglass's hub.
 
 Ownership rules to keep when changing decoder, display or reconnect code:
 
@@ -166,8 +160,7 @@ Ownership rules to keep when changing decoder, display or reconnect code:
 - On shutdown, HAL buffers are retained until process exit when their ownership cannot be released
   safely. A decoder that cannot be moved or released ends the bridge.
 - If the shutdown watcher, decoder or requested Back-key thread cannot start, the bridge logs the
-  failure and exits. If the head-tracking reader cannot start, its helper is terminated and reaped;
-  video stays available.
+  failure and exits.
 
 ## Link stream
 

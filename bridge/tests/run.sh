@@ -31,7 +31,7 @@ bash "$SRC/build.sh" "$OUT" >/dev/null
 $CC $CF $INC "$HERE/reconfig_protocol_test.c" $PB -o "$OUT/reconfig-test"
 $CC $CF $INC "$HERE/stream_protocol_test.c" $PB -o "$OUT/stream-test"
 for test in reconnect link reconfig before-configure wrong-codec; do
-  args=(-N -H)
+  args=(-N)
   if [ "$test" != reconnect ]; then
     args+=(-1)
     if [ "$test" != link ]; then args+=(-p 0); fi
@@ -60,7 +60,7 @@ for test in reconnect link reconfig before-configure wrong-codec; do
 done
 
 # options of removed experiments stay rejected (a typo must not start a bridge)
-for option in -E -D -P -a -T -t -f -B -R -M -Q -U; do
+for option in -E -D -P -a -T -t -f -B -R -M -Q -U -H -Z; do
   if "$OUT/pcdisplay_bridge_host" "$option" >/dev/null 2>&1; then
     echo "removed bridge option accepted: $option" >&2
     exit 1

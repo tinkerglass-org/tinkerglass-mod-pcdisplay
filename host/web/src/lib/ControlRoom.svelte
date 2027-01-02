@@ -15,7 +15,6 @@
   import {
     coerceSettingValue,
     findSetting,
-    trackingEnabled,
     type Metrics,
     type Pin,
     type Schema,
@@ -24,7 +23,6 @@
   import { Connection, type ConnectionOptions } from "./connection";
   import { OptimisticSettings } from "./optimistic-settings";
   import { PaneDragThrottle } from "./pane-drag-throttle";
-  import type { Pose } from "./pose-model";
   import { metricValues, previewCommand, propertyValue, wireValue, type RpcCommand, type RpcResponse } from "./rpc";
   import { appendSample, summarizeWindow, type MetricSample } from "./telemetry";
   import {
@@ -67,7 +65,6 @@
   let kmsOutputs = $state.raw<string[]>([]);
   let listingKmsOutputs = $state(false);
   let pickingFile = $state(false);
-  let pose = $state.raw<Pose | null>(null);
   let latest = $state.raw<Metrics>({});
   let samples = $state.raw<MetricSample[]>([]);
   let logs = $state.raw<string[]>([]);
@@ -93,7 +90,6 @@
     onEvent: consume,
     onStatus: (status) => {
       workerStatus = status;
-      if (status === "disconnected") pose = null;
     },
     onError: (message) => (statusMessage = message),
     onConnecting: () => {
@@ -134,14 +130,9 @@
       if (nextCommand !== commandLine) commandEdit = nextCommand;
       commandLine = nextCommand;
       runningCommandLine = response.state.runningCommandLine ?? "";
-      if (!connected || !trackingEnabled(values)) pose = null;
     } else if (response.metrics) {
       latest = metricValues(response.metrics);
       samples = appendSample(samples, latest);
-    } else if (response.pose) {
-      if (trackingEnabled(values)) {
-        pose = { yaw: response.pose.yaw ?? 0, pitch: response.pose.pitch ?? 0, roll: response.pose.roll ?? 0 };
-      }
     } else if (response.log) {
       logs = [...logs.slice(-(MAX_LOG_LINES - 1)), response.log.line ?? ""];
     } else if (response.preview) {
@@ -253,7 +244,6 @@
   async function submitSettings(next: Record<string, unknown>): Promise<boolean> {
     const edits = settingEdits.begin(next);
     values = settingEdits.snapshot();
-    if (!trackingEnabled(values)) pose = null;
     const accepted = await send({
       setProperties: {
         properties: Object.entries(next).map(([name, value]) => ({ name, value: wireValue(value) })),
@@ -352,17 +342,13 @@
 
   const running = $derived(["starting", "running", "stopping"].includes(phase));
   const workerConnected = $derived(workerStatus === "connected");
-  const trackingImplied = $derived(Boolean(values.no_video || values.print_pose));
-  const trackingOn = $derived(trackingEnabled(values));
   const previewHasAlpha = $derived(
     previewSample?.packedAlpha === true || runningValues.alpha === "source" || Boolean(runningValues.color_key),
   );
   const settingsChanged = $derived(
     running &&
       runningCommandLine !== "" &&
-      Object.keys(runningValues).some(
-        (key) => key !== "head_tracking" && JSON.stringify(runningValues[key]) !== JSON.stringify(values[key]),
-      ),
+      Object.keys(runningValues).some((key) => JSON.stringify(runningValues[key]) !== JSON.stringify(values[key])),
   );
 
   $effect(() => onphase?.(phase));
@@ -460,16 +446,10 @@
       bind:preview
       {previewSample}
       {previewHasAlpha}
-      {pose}
-      {latest}
       {schema}
       {values}
-      {trackingImplied}
-      {trackingOn}
-      {running}
       {changeSetting}
       {changeAlphaSettings}
-      {send}
       changePaneDuringDrag={(value, mode) => paneDrag.update(value, mode)}
       cancelPaneDragUpdate={() => paneDrag.cancel()}
     />

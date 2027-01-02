@@ -3,17 +3,17 @@
 // Only the messages the panel uses are coded here, by hand (a protobuf runtime would be the
 // largest part of the panel); wire.test.ts checks them against the bridge's nanopb code.
 
-export const EP_VERSION = 4;
+export const EP_VERSION = 5;
 export const MAX_RECORD = 4 << 20;
 
 /** Envelope field numbers (eyepiece-rpc.proto; permanent). */
 export const TAG = {
-  id: 1, log: 32, pose: 33, video: 50, ping: 51, control: 52, gui_alpha: 56, pong: 57, frame: 58,
+  id: 1, log: 32, video: 50, ping: 51, control: 52, gui_alpha: 56, pong: 57, frame: 58,
   info: 59, gui_alpha_ack: 62, pane_alpha: 63, pane_alpha_ack: 64, configure: 65, configure_ack: 66,
 } as const;
 export const CODEC = { H264: 0, HEVC: 1 } as const;
 export const LAYOUT = { MONO: 0, SBS: 1 } as const;
-export const CONTROL = { RECENTER: 1, QUIT: 2, HEADTRACK: 3 } as const;
+export const CONTROL = { QUIT: 2 } as const;
 export const CAP = {
   STEREO: 1, PANE_BGRA: 4, PANE_OPAQUE_BGRA: 8, RECONFIG: 32, GUI_ALPHA: 64, PANE_ALPHA: 256,
 } as const;
@@ -49,8 +49,8 @@ class Writer {
 }
 
 type Value = number | Uint8Array;
-/** Fields of one message: field number to the last value (numbers for varints and floats). */
-function fields(b: Uint8Array, floats: number[] = []): Map<number, Value> {
+/** Fields of one message: field number to the last value (numbers for varints and fixed32). */
+function fields(b: Uint8Array): Map<number, Value> {
   const m = new Map<number, Value>();
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
   let i = 0;
@@ -73,7 +73,7 @@ function fields(b: Uint8Array, floats: number[] = []): Map<number, Value> {
       m.set(field, b.subarray(i, i + n)); i += n;
     } else if (wire === 5) {
       if (i + 4 > b.length) throw new Error("truncated protobuf");
-      m.set(field, floats.includes(field) ? dv.getFloat32(i, true) : dv.getUint32(i, true)); i += 4;
+      m.set(field, dv.getUint32(i, true)); i += 4;
     } else if (wire === 1) {
       if (i + 8 > b.length) throw new Error("truncated protobuf");
       m.set(field, Number(dv.getBigUint64(i, true))); i += 8;
@@ -85,12 +85,10 @@ const num = (m: Map<number, Value>, f: number) => { const v = m.get(f); return t
 
 // ---- messages -----------------------------------------------------------------------------
 
-export interface Pose { yaw: number; pitch: number; roll: number; deviceUs: number; active: boolean; source: number }
-export interface Info { version: number; width: number; height: number; decoder: number; headtrack: number; flags: number }
+export interface Info { version: number; width: number; height: number; decoder: number; flags: number }
 export interface Frame { ptsUs: number; receivedUs: number; shownUs: number; decodeUs: number; convertUs: number; queueDepth: number; dropped: number }
 export type Incoming =
   | { type: "info"; info: Info }
-  | { type: "pose"; pose: Pose }
   | { type: "pong"; pcUs: number; deviceUs: number }
   | { type: "frame"; frame: Frame }
   | { type: "log"; line: string }
@@ -119,8 +117,7 @@ export const encode = {
   video: (ptsUs: number, codec: number, key: boolean, accessUnit: Uint8Array) =>
     record(envelope(TAG.video, new Writer().uint(1, ptsUs).uint(2, codec).bool(3, key).bytes(4, accessUnit))),
   ping: (pcUs: number) => record(envelope(TAG.ping, new Writer().uint(1, pcUs))),
-  control: (operation: number, enabled = false) =>
-    record(envelope(TAG.control, new Writer().uint(1, operation).bool(2, enabled))),
+  control: (operation: number) => record(envelope(TAG.control, new Writer().uint(1, operation))),
 };
 
 export function decode(b: Uint8Array): Incoming {
@@ -132,11 +129,7 @@ export function decode(b: Uint8Array): Incoming {
     switch (tag) {
       case TAG.info: {
         const m = fields(v);
-        return { type: "info", info: { version: num(m, 1), width: num(m, 2), height: num(m, 3), decoder: num(m, 4), headtrack: num(m, 5), flags: num(m, 6) } };
-      }
-      case TAG.pose: {
-        const m = fields(v, [1, 2, 3]);
-        return { type: "pose", pose: { yaw: num(m, 1), pitch: num(m, 2), roll: num(m, 3), deviceUs: num(m, 4), active: !!num(m, 5), source: num(m, 6) } };
+        return { type: "info", info: { version: num(m, 1), width: num(m, 2), height: num(m, 3), decoder: num(m, 4), flags: num(m, 6) } };
       }
       case TAG.pong: { const m = fields(v); return { type: "pong", pcUs: num(m, 1), deviceUs: num(m, 2) }; }
       case TAG.frame: {

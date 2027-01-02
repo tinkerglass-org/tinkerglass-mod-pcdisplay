@@ -9,7 +9,7 @@ use std::collections::VecDeque;
 use std::fs::File;
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use eyepiece_av::encoder;
@@ -59,8 +59,6 @@ pub struct Config {
     pub gpu_scale_cpu_input: bool,
     pub vf: Option<String>,
     pub scale_mode: String,
-    /// false: head tracking only
-    pub video: bool,
     /// None: no bridge (encode only, e.g. with `dump`)
     pub link: Option<LinkOptions>,
     pub reconnect: bool,
@@ -96,10 +94,7 @@ impl Config {
 #[derive(Default)]
 pub struct Control {
     pub stop: AtomicBool,
-    pub recenter: AtomicBool,
     pub idr: AtomicBool,
-    /// pending head-tracking change: 0 = none, 1 = off, 2 = on (see [`Control::set_head_tracking`])
-    pub head_tracking: AtomicU8,
     pub(crate) capture_updates: Mutex<VecDeque<CaptureUpdate>>,
     pub(crate) gui_updates: Mutex<VecDeque<GuiUpdate>>,
 }
@@ -118,11 +113,6 @@ pub(crate) struct CaptureUpdate {
 }
 
 impl Control {
-    /// Turn the goggles' head tracking on/off while running; kept across reconnects.
-    pub fn set_head_tracking(&self, on: bool) {
-        self.head_tracking.store(if on { 2 } else { 1 }, Ordering::Relaxed);
-    }
-
     pub(crate) fn queue_capture_update(&self, mut update: CaptureUpdate) {
         let mut updates = self.capture_updates.lock().unwrap();
         if let Some(previous) = updates.pop_back() {
@@ -323,9 +313,6 @@ fn configure_link(l: &Link, cfg: &Config, enc: &EncoderConfig, flags: u32) -> Re
         }
         l.set_gui_alpha(gui_alpha(cfg.gui_opacity), Duration::from_secs(3)).map_err(|e| format!("GUI opacity: {e}"))?;
     }
-    if !cfg.video {
-        return Ok(());
-    }
     if cfg.stereo && flags & proto::EP_INFO_STEREO == 0 {
         return Err("these goggles cannot show stereo now: stereo needs a screen for each eye (the Goggles N3 has only one), and a bridge started from the goggles' menu is mono only".into());
     }
@@ -348,11 +335,11 @@ pub fn run(mut cfg: Config, ctl: Arc<Control>, ev: Events) -> Result<(), String>
     if cfg.gui_opacity > 100 || cfg.pane_opacity > 100 {
         return Err("GUI and pane opacity must be between 0 and 100".into());
     }
-    if cfg.pane_opacity != 100 && (!cfg.video || cfg.pane.is_none()) {
+    if cfg.pane_opacity != 100 && cfg.pane.is_none() {
         return Err("pane opacity requires GFX1 video output".into());
     }
     if let Some(pane) = cfg.pane {
-        if cfg.stereo || !cfg.video || (pane.pane.format == proto::PaneFormat::Bgra && cfg.vf.is_some())
+        if cfg.stereo || (pane.pane.format == proto::PaneFormat::Bgra && cfg.vf.is_some())
             || !matches!(pane.pane.format, proto::PaneFormat::Bgra | proto::PaneFormat::OpaqueBgra)
         {
             return Err("GFX1 output requires mono video; transparency does not support custom filters".into());
@@ -366,24 +353,22 @@ pub fn run(mut cfg: Config, ctl: Arc<Control>, ev: Events) -> Result<(), String>
     let log = ev.log.clone();
     let pc_stats = Arc::new(Mutex::new(Interval::default()));
 
-    let enc_name = if cfg.video { encoder::resolve(&cfg.enc.encoder, cfg.enc.codec, &cfg.enc.vaapi_device)? } else { String::new() };
+    let enc_name = encoder::resolve(&cfg.enc.encoder, cfg.enc.codec, &cfg.enc.vaapi_device)?;
     let family = encoder::family(&enc_name);
 
     // ---- source first: its refresh rate decides the real frame rate ----
-    let mut src = if cfg.video { Some(make_source(&cfg, family)?) } else { None };
-    if let Some(s) = &src {
-        log(format!("source: {}", s.describe()));
-        if let Some(r) = s.refresh_hz() {
-            let r_fps = r.round() as u32;
-            if cfg.sync != SyncMode::Timer && r_fps < cfg.enc.fps {
-                log(format!(
-                    "source refreshes at {r:.2} Hz < --fps {}: encoding at {r_fps} fps (rate control needs the real rate)",
-                    cfg.enc.fps
-                ));
-                let gop_s = cfg.enc.gop as f64 / cfg.enc.fps as f64;
-                cfg.enc.fps = r_fps;
-                cfg.enc.gop = (gop_s * r_fps as f64).round().max(1.0) as u32;
-            }
+    let mut src = make_source(&cfg, family)?;
+    log(format!("source: {}", src.describe()));
+    if let Some(r) = src.refresh_hz() {
+        let r_fps = r.round() as u32;
+        if cfg.sync != SyncMode::Timer && r_fps < cfg.enc.fps {
+            log(format!(
+                "source refreshes at {r:.2} Hz < --fps {}: encoding at {r_fps} fps (rate control needs the real rate)",
+                cfg.enc.fps
+            ));
+            let gop_s = cfg.enc.gop as f64 / cfg.enc.fps as f64;
+            cfg.enc.fps = r_fps;
+            cfg.enc.gop = (gop_s * r_fps as f64).round().max(1.0) as u32;
         }
     }
     let enc_settings = cfg.enc.clone();
@@ -443,14 +428,13 @@ pub fn run(mut cfg: Config, ctl: Arc<Control>, ev: Events) -> Result<(), String>
                     iv.cap_enc = pc.cap_enc;
                     iv.enc = pc.enc;
                     let rtt = l.as_ref().and_then(|l| l.shared.rtt_us());
-                    let pose = l.as_ref().and_then(|l| l.shared.last_pose.lock().unwrap().map(|p| (p.yaw, p.pitch)));
                     if let Some(history) = &mut history {
                         let (combined, history_s) = history.push(dt, iv);
-                        let mut snapshot = Snapshot::from_interval(&combined, history_s, rtt, pose);
+                        let mut snapshot = Snapshot::from_interval(&combined, history_s, rtt);
                         snapshot.report_interval_s = dt;
                         on_stats(&snapshot);
                     } else {
-                        on_stats(&Snapshot::from_interval(&iv, dt, rtt, pose));
+                        on_stats(&Snapshot::from_interval(&iv, dt, rtt));
                     }
                 }
             })
@@ -462,7 +446,7 @@ pub fn run(mut cfg: Config, ctl: Arc<Control>, ev: Events) -> Result<(), String>
         None => None,
     };
     let mut preview = match cfg.preview {
-        Some(pos) if cfg.video => Some(Preview::spawn(pos, cfg.enc.codec, cfg.enc.fps, &log)?),
+        Some(pos) => Some(Preview::spawn(pos, cfg.enc.codec, cfg.enc.fps, &log)?),
         _ => None,
     };
 
@@ -486,7 +470,7 @@ pub fn run(mut cfg: Config, ctl: Arc<Control>, ev: Events) -> Result<(), String>
     let slot = Arc::new(Slot::default());
     let need_idr = Arc::new(AtomicBool::new(true));
     let conv_fps = cfg.enc.fps;
-    let stage_a = src.take().map(|mut src| {
+    let stage_a = {
         let slot = slot.clone();
         let ctl = ctl.clone();
         let need_idr = need_idr.clone();
@@ -593,7 +577,7 @@ pub fn run(mut cfg: Config, ctl: Arc<Control>, ev: Events) -> Result<(), String>
                 slot.close(r);
             })
             .unwrap()
-    });
+    };
 
     // ---- stage B (this thread): encode + send, connection management ----
     let mut enc: Option<Encoder> = None;
@@ -606,7 +590,6 @@ pub fn run(mut cfg: Config, ctl: Arc<Control>, ev: Events) -> Result<(), String>
     let mut frames_sent = 0u64;
     let t_start = mono_us();
     let mut last_reconnect = 0u64;
-    let mut head_tracking = cfg.link.as_ref().is_some_and(|l| l.head_tracking);
     let mut preview_reset = false;
 
     let result: Result<(), String> = (|| {
@@ -637,16 +620,6 @@ pub fn run(mut cfg: Config, ctl: Arc<Control>, ev: Events) -> Result<(), String>
                     log("bridge connection lost, reconnecting…".into());
                     continue;
                 }
-                if ctl.recenter.swap(false, Ordering::Relaxed) {
-                    let _ = l.recenter();
-                    log("recenter sent".into());
-                }
-                let ht = ctl.head_tracking.swap(0, Ordering::Relaxed);
-                if ht != 0 && (ht == 2) != head_tracking {
-                    head_tracking = ht == 2;
-                    let _ = l.set_head_tracking(head_tracking);
-                    log(format!("head tracking {}", if head_tracking { "on" } else { "off" }));
-                }
                 let update = ctl.gui_updates.lock().unwrap().pop_front();
                 if let Some(update) = update {
                     let name = if update.pane { "pane opacity" } else { "GUI opacity" };
@@ -676,7 +649,6 @@ pub fn run(mut cfg: Config, ctl: Arc<Control>, ev: Events) -> Result<(), String>
                 let mut c2 = cfg.clone();
                 if let Some(lo) = c2.link.as_mut() {
                     lo.connect_timeout = Duration::from_millis(500);
-                    lo.head_tracking = head_tracking;
                 }
                 match connect(&mut c2, &cfg.enc, &ev) {
                     Ok(Some(l)) => {
@@ -693,11 +665,6 @@ pub fn run(mut cfg: Config, ctl: Arc<Control>, ev: Events) -> Result<(), String>
                 if let Some(update) = update {
                     (update.complete)(Err("opacity control requires a bridge connection".into()));
                 }
-            }
-            if stage_a.is_none() {
-                // head tracking only
-                std::thread::sleep(Duration::from_millis(100));
-                continue;
             }
             let key_req = cur.as_ref().is_some_and(|l| l.take_key_request()) || ctl.idr.swap(false, Ordering::Relaxed);
             if key_req && !need_idr.swap(true, Ordering::Relaxed) {
@@ -811,9 +778,7 @@ pub fn run(mut cfg: Config, ctl: Arc<Control>, ev: Events) -> Result<(), String>
     })();
 
     ctl.stop.store(true, Ordering::Relaxed);
-    if let Some(a) = stage_a {
-        let _ = a.join();
-    }
+    let _ = stage_a.join();
     if let Some(l) = link.lock().unwrap().take() {
         if cfg.stop_bridge {
             let _ = l.quit_bridge();
@@ -893,12 +858,12 @@ mod tests {
         use std::sync::mpsc;
         use std::time::Instant;
 
-        // USB: the bridge is launched (without head tracking) for every connection; TCP: a bridge
+        // USB: the bridge is launched for every connection; TCP: a bridge
         // started with -p at EYEPIECE_TEST_BRIDGE
         let addr = std::env::var("EYEPIECE_TEST_BRIDGE").unwrap_or_default();
         let transport = match std::env::var("EYEPIECE_TEST_TRANSPORT").as_deref().unwrap_or("usb") {
             "tcp" => eyepiece_link::LinkTransport::Tcp,
-            "usb" => eyepiece_link::LinkTransport::Usb { serial: None, launch: Some(vec!["-1".into(), "-H".into()]) },
+            "usb" => eyepiece_link::LinkTransport::Usb { serial: None, launch: Some(vec!["-1".into()]) },
             value => panic!("unsupported EYEPIECE_TEST_TRANSPORT: {value}"),
         };
         let codec = std::env::var("EYEPIECE_TEST_CODEC").unwrap_or_else(|_| "h264".into());
@@ -919,7 +884,7 @@ mod tests {
         cfg.stop_bridge = true;
         cfg.link = Some(LinkOptions {
             addr, transport,
-            connect_timeout: Duration::from_secs(3), opentrack: None, print_pose: false, head_tracking: false,
+            connect_timeout: Duration::from_secs(3),
         });
         let ctl = Arc::new(Control::default());
         let worker_ctl = ctl.clone();
@@ -1100,7 +1065,7 @@ mod tests {
         let mut cfg = crate::cli::prepare(&args, &log).unwrap().unwrap().cfg;
         cfg.link = Some(LinkOptions {
             addr: addr.to_string(), transport: eyepiece_link::LinkTransport::Tcp,
-            connect_timeout: Duration::from_secs(2), opentrack: None, print_pose: false, head_tracking: false,
+            connect_timeout: Duration::from_secs(2),
         });
         let ctl = Arc::new(Control::default());
         let worker_ctl = ctl.clone();
@@ -1238,14 +1203,14 @@ mod tests {
         window.push(0.25, burst);
         for _ in 0..3 {
             let (combined, elapsed) = window.push(0.25, Interval { dropped: 7, ..Default::default() });
-            let snapshot = Snapshot::from_interval(&combined, elapsed, None, None);
+            let snapshot = Snapshot::from_interval(&combined, elapsed, None);
             assert_eq!(snapshot.shown_fps, 20.0 / elapsed);
             assert_eq!(snapshot.dec_p50_ms, 3.0);
             assert_eq!(snapshot.q_max, 4);
             assert_eq!(snapshot.dropped, 7);
         }
         let (combined, elapsed) = window.push(0.25, Interval { dropped: 7, ..Default::default() });
-        let snapshot = Snapshot::from_interval(&combined, elapsed, None, None);
+        let snapshot = Snapshot::from_interval(&combined, elapsed, None);
         assert_eq!(snapshot.shown_fps, 0.0);
         assert!(snapshot.dec_p50_ms.is_nan());
         assert_eq!(snapshot.dropped, 7);

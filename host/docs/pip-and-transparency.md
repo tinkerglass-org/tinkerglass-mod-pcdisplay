@@ -44,8 +44,7 @@ pcdisplay --gui-opacity 50 --pane-opacity 80
 
 - `--gui-opacity 0..100` (default 0) shows the goggles' own UI over the picture at that opacity, separately from
   video transparency; 0 hides it. While it is hidden the UI gets no buttons. While it shows, the UI gets them,
-  except OK (recenters head tracking) and, for a bridge started from the menu, Back (ends it) while no UI menu is
-  open. It needs a bridge advertising `GUI_ALPHA`, and ends with the connection.
+  except, for a bridge started from the menu, Back (ends it) while no UI menu is open. It needs a bridge advertising `GUI_ALPHA`, and ends with the connection.
 - `--pane-opacity 0..100` (default 100) fades the pane. It multiplies source and colour-key alpha, so
   transparent pixels stay transparent. The fade happens on the goggles, so preview and dumps are unchanged. It
   needs a bridge advertising `PANE_ALPHA`.
