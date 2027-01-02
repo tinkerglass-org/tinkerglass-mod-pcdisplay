@@ -45,7 +45,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential pkg-config clang libclang-dev nasm libx264-dev libva-dev libdrm-dev file \
-            libpipewire-0.3-dev libspa-0.2-dev
+            libpipewire-0.3-dev libspa-0.2-dev \
+            libavcodec-dev libavfilter-dev libavformat-dev libavutil-dev
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
@@ -70,6 +71,8 @@ jobs:
           export FFMPEG_INCLUDE_DIR="$RUNNER_TEMP/ffmpeg/include" FFMPEG_LIB_DIR="$RUNNER_TEMP/ffmpeg/lib"
           (export LD_LIBRARY_PATH="$RUNNER_TEMP/ffmpeg/lib"; packaging/linux/build-appimage.sh)
           tar -czf pcdisplay-linux-x64.tar.gz -C target/appimage/AppDir .
+      # The bundled FFmpeg omits libx265, which the HEVC preview test needs.
+      - run: cargo test --release --locked
       - name: It runs without this machine's FFmpeg
         run: |
           mkdir "$RUNNER_TEMP/try" && tar -xzf pcdisplay-linux-x64.tar.gz -C "$RUNNER_TEMP/try"

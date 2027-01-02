@@ -470,6 +470,9 @@ fn explain_appimage() {
 
 /// The `pcdisplay` binary.
 pub fn main() {
+    #[cfg(target_os = "linux")]
+    // SAFETY: the first thing the program does.
+    unsafe { eyepiece_av::hw::ask_for_low_latency() };
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--rpc")) {
         if let Err(e) = crate::rpc::run() {
             eprintln!("[pcdisplay] RPC error: {e}");
